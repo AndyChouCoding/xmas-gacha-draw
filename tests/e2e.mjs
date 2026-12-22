@@ -1,0 +1,117 @@
+// End-to-end run in headless Chrome (no dependencies; Node >= 22).
+// Usage: node tests/e2e.mjs [screenshotDir]
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const pageUrl = "file://" + path.join(here, "..", "index.html") + "?speed=6";
+const shots = process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), "gacha-shots-"));
+fs.mkdirSync(shots, { recursive: true });
+const CHROME = process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const port = 9300 + Math.floor(Math.random() * 500);
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), "gacha-prof-"));
+const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--no-first-run", "--autoplay-policy=no-user-gesture-required", "about:blank"], { stdio: "ignore" });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const fail = [], ok = [];
+const check = (cond, msg) => { (cond ? ok : fail).push(msg); console.log((cond ? "PASS " : "FAIL ") + msg); };
+
+let ws, seq = 0; const waiters = new Map(), events = [];
+async function connect() {
+  for (let i = 0; i < 50; i++) { try { const l = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); const p = l.find(t => t.type === "page"); if (p) { ws = new WebSocket(p.webSocketDebuggerUrl); break; } } catch {} await sleep(200); }
+  await new Promise(r => ws.addEventListener("open", r));
+  ws.addEventListener("message", e => { const m = JSON.parse(e.data); if (m.id && waiters.has(m.id)) { waiters.get(m.id)(m); waiters.delete(m.id); } else events.push(m); });
+}
+const send = (method, params = {}) => new Promise(r => { const id = ++seq; waiters.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
+async function ev(expr) { const r = await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails)); return r.result.result.value; }
+async function shot(name) { const r = await send("Page.captureScreenshot", { format: "png" }); fs.writeFileSync(path.join(shots, name + ".png"), Buffer.from(r.result.data, "base64")); }
+const space = async () => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, code: "Space", key: " ", windowsVirtualKeyCode: 32 }); };
+const phase = () => ev("window.__app.phase");
+async function until(fn, ms = 15000) { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(40); } return false; }
+async function load() { await send("Page.navigate", { url: pageUrl }); await until(() => ev("!!window.__app").catch(() => false)); }
+
+async function runAll({ tag, redrawAtRound, reloadAtDraw }) {
+  const seenIntro = new Set(), seenCap = new Set(), seenRev = new Set(); let draws = 0, redrawn = false, reloaded = false;
+  for (let guard = 0; guard < 3000; guard++) {
+    const ph = await phase();
+    const st = await ev("(() => { const a = window.__app, S = a.slots(); let c = 0; while (c < S.length && a.state.results[c]) c++; const p = a.state.pending; return { cur: c, round: S[Math.min(c, S.length - 1)].round, pr: p && p.length ? S[p[0]].round : 0, n: p ? p.length : 0 }; })()");
+    if (ph === "finale") break;
+    if (ph === "intro") { if (!seenIntro.has(st.round)) { seenIntro.add(st.round); await sleep(300); await shot(`${tag}-r${st.round}-0-intro`); } await space(); }
+    else if (ph === "idle") { if (draws === 0 || draws === 1) await shot(`${tag}-idle-${draws}`); await space(); draws++;
+      if (draws === 1) { await sleep(900 / 6 + 300); await shot(`${tag}-animating`); } }
+    else if (ph === "capsule") {
+      if (reloadAtDraw && draws === reloadAtDraw && !reloaded) {
+        reloaded = true;
+        const before = await ev("JSON.stringify(window.__app.state.pending.map(i => window.__app.state.results[i].key))");
+        await load();
+        await until(async () => (await phase()) === "capsule");
+        const after = await ev("JSON.stringify(window.__app.state.pending.map(i => window.__app.state.results[i].key))");
+        const shown = await ev("[...document.querySelectorAll('#rvRow .c-name')].map(x => x.textContent).join(',')");
+        const names = await ev("window.__app.state.pending.map(i => window.__app.state.results[i].name).join(',')");
+        check(before === after && shown === names, `${tag}: refresh during reveal keeps the same drawn winner (${names})`);
+        continue;
+      }
+      if (!seenCap.has(st.pr)) { seenCap.add(st.pr); await sleep(700); await shot(`${tag}-r${st.pr}-1-capsule`); }
+      await space();
+    }
+    else if (ph === "revealed") {
+      if (!seenRev.has(st.pr)) { seenRev.add(st.pr); await sleep(250); await shot(`${tag}-r${st.pr}-2-revealed`); }
+      if (redrawAtRound && st.pr === redrawAtRound && !redrawn) {
+        redrawn = true;
+        const old = await ev("window.__app.state.results[window.__app.state.pending[0]].name");
+        await ev("window.confirm = () => true; document.querySelector('#rvRow .c-redraw').click(); true");
+        await until(async () => (await phase()) === "revealed" && (await ev("document.querySelector('#rvRow .c-tag:not(.hidden)') !== null")));
+        const nw = await ev("document.querySelector('#rvRow .c-name').textContent");
+        await sleep(200); await shot(`${tag}-r${st.pr}-3-redraw`);
+        check(nw && nw !== old, `${tag}: redraw replaces ${old} with ${nw}`);
+      }
+      await space();
+    }
+    else await sleep(40);
+  }
+  await sleep(1200); await shot(`${tag}-finale`);
+  return draws;
+}
+
+try {
+  await connect();
+  await send("Page.enable"); await send("Runtime.enable"); await send("Network.enable");
+  await send("Emulation.setDeviceMetricsOverride", { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
+  await load(); await ev("localStorage.clear(); true"); await load();
+  await ev("document.querySelector('#sDemo').click(); true");
+  await sleep(200); await shot("00-setup");
+
+  // ---- run 1: single mode with one redraw and one refresh ----
+  await ev("document.querySelector('#sStart').click(); true");
+  const draws1 = await runAll({ tag: "A", redrawAtRound: 2, reloadAtDraw: 5 });
+  const s1 = await ev(`(() => { const a = window.__app, S = a.slots(), st = a.state, rs = Object.values(st.results);
+    const per = [1,2,3,4,5].map(r => rs.filter(x => x.round === r).length);
+    return { n: rs.length, uniq: new Set(rs.map(r => r.key)).size, per, absent: st.absent.map(x => x.key), clash: rs.some(r => st.absent.some(a => a.key === r.key)),
+      prizeOk: S.every((s, i) => st.results[i] && st.results[i].prize === s.prize), pending: st.pending, csvLines: Core.csv(st, S).split("\\r\\n").length }; })()`);
+  check(draws1 === 83, `A: 83 draws in single mode (got ${draws1})`);
+  check(s1.n === 83 && s1.uniq === 83, `A: 83 results, all unique people (${s1.uniq})`);
+  check(JSON.stringify(s1.per) === "[40,10,20,10,3]", `A: per-round counts ${JSON.stringify(s1.per)}`);
+  check(s1.absent.length === 1 && !s1.clash, `A: 1 absent person, never a winner`);
+  check(s1.prizeOk, "A: every slot's prize matches the configured order");
+  check(s1.csvLines === 1 + 83 + 4, `A: CSV has header + 83 rows + absent section (${s1.csvLines} lines)`);
+  await ev("document.querySelector('#btnFinaleList').click(); true"); await sleep(300); await shot("A-results");
+
+  // ---- run 2: batch mode ----
+  await ev("document.querySelector('#btnResClose').click(); document.querySelector('#tSetup').click(); window.confirm = () => true; document.querySelector('#sReset').click(); document.querySelector('#sBatch').checked = true; document.querySelector('#sStart').click(); true");
+  const draws2 = await runAll({ tag: "B" });
+  const s2 = await ev(`(() => { const rs = Object.values(window.__app.state.results); return { n: rs.length, uniq: new Set(rs.map(r => r.key)).size }; })()`);
+  check(draws2 === 8 + 10 + 4 + 10 + 3, `B: batch mode needs 35 draws (got ${draws2})`);
+  check(s2.n === 83 && s2.uniq === 83, `B: 83 unique winners in batch mode`);
+
+  const errs = events.filter(e => e.method === "Runtime.exceptionThrown").map(e => e.params.exceptionDetails.exception?.description || e.params.exceptionDetails.text);
+  check(errs.length === 0, `no JS exceptions ${errs.length ? JSON.stringify(errs) : ""}`);
+  const net = events.filter(e => e.method === "Network.requestWillBeSent" && !e.params.request.url.startsWith("file:") && !e.params.request.url.startsWith("data:") && !e.params.request.url.startsWith("blob:"));
+  check(net.length === 0, `no network requests (offline-safe) ${net.map(e => e.params.request.url).join(" ")}`);
+} catch (e) { fail.push(String(e)); console.error(e); }
+finally {
+  chrome.kill();
+  console.log(`\n${ok.length} passed, ${fail.length} failed. Screenshots: ${shots}`);
+  process.exit(fail.length ? 1 : 0);
+}
