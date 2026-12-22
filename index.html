@@ -308,7 +308,7 @@
       <label class="l">活動標題</label>
       <input type="text" id="sTitle">
       <label class="l">參加名單（一行一人）</label>
-      <textarea id="sPeople" spellcheck="false" placeholder="格式：&#10;姓名&#10;姓名,部門&#10;工號,姓名,部門&#10;&#10;例如：&#10;王小明,業務部&#10;A001,陳美玲,財務部"></textarea>
+      <textarea id="sPeople" spellcheck="false" placeholder="格式（一行一人）：工號,姓名,單位&#10;&#10;例如：&#10;工號,姓名,單位&#10;A001,王小明,業務部&#10;A002,陳美玲,財務部&#10;&#10;可用逗號、Tab（從 Excel 直接貼上）或空白分隔"></textarea>
       <div class="row">
         <button class="btn" id="sImport">匯入 CSV</button>
         <button class="btn" id="sDemo30">載入預設 30 人</button>
@@ -316,7 +316,7 @@
         <input type="file" id="sFile" accept=".csv,.txt,text/csv" class="hidden">
         <span id="peopleCount"></span>
       </div>
-      <div class="note" style="margin-top:8px">第一行若含「姓名」會被當成標題略過。名單不用排序，抽獎時會用瀏覽器的密碼學亂數隨機抽出。</div>
+      <div class="note" style="margin-top:8px">格式：工號,姓名,單位（逗號、Tab 或空白分隔，可直接從 Excel 複製貼上）。第一行若是「工號 姓名 單位」標題會自動略過。名單不用排序，抽獎時會用瀏覽器的密碼學亂數隨機抽出。</div>
     </div>
     <div>
       <label class="l">第四輪 3C 精選好禮品項（依抽出順序）</label>
@@ -368,11 +368,16 @@ const Core = (() => {
   function parsePeople(text) {
     const people = [], dupes = [], seen = new Set();
     const lines = String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/);
-    lines.forEach((raw, li) => {
+    let first = true;
+    lines.forEach(raw => {
       const line = raw.trim();
       if (!line) return;
-      const cols = line.split(/\s*[,\t，]\s*/).map(c => c.replace(/^"(.*)"$/, "$1").trim());
-      if (li === 0 && cols.some(c => c === "姓名" || c.toLowerCase() === "name")) return;
+      // format: 工號,姓名,單位 — separated by comma, tab (Excel paste), full-width comma, or spaces
+      const sep = /[,\t，]/.test(line) ? /\s*[,\t，]\s*/ : /\s+/;
+      const cols = line.split(sep).map(c => c.replace(/^"(.*)"$/, "$1").trim());
+      const isHeader = first && cols.some(c => ["工號", "姓名", "單位", "name"].includes(c.toLowerCase()));
+      first = false;
+      if (isHeader) return;
       let empId = "", name = "", dept = "";
       if (cols.length >= 3) [empId, name, dept] = cols;
       else if (cols.length === 2) [name, dept] = cols;
@@ -435,8 +440,8 @@ const Core = (() => {
   function csv(st, slots) {
     const q = v => { v = String(v ?? ""); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     const t = ms => { const d = new Date(ms), z = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
-    const rows = [["序號", "輪次", "獎項", "獎品", "姓名", "部門", "工號", "時間"]];
-    slots.forEach((s, i) => { const r = st.results[i]; if (r) rows.push([i + 1, ROUNDS[r.round].label, r.roundTitle, r.prize, r.name, r.dept, r.empId, t(r.time)]); });
+    const rows = [["序號", "輪次", "獎項", "獎品", "工號", "姓名", "單位", "時間"]];
+    slots.forEach((s, i) => { const r = st.results[i]; if (r) rows.push([i + 1, ROUNDS[r.round].label, r.roundTitle, r.prize, r.empId, r.name, r.dept, t(r.time)]); });
     return rows.map(r => r.map(q).join(",")).join("\r\n");
   }
 
@@ -734,7 +739,7 @@ if (typeof module !== "undefined") module.exports = Core;
   function fillCard(card, r, round) {
     card.querySelector(".c-prize").textContent = round === 4 ? r.prize : `${r.roundTitle} ${r.prize}`;
     card.querySelector(".c-name").textContent = r.name;
-    card.querySelector(".c-dept").textContent = r.dept || "";
+    card.querySelector(".c-dept").textContent = [r.dept, r.empId].filter(Boolean).join("｜");
   }
 
   function showReveal(idxs, fromMachine) {
@@ -832,10 +837,10 @@ if (typeof module !== "undefined") module.exports = Core;
   function showResults() {
     const S = slots(), body = $("#resBody"); body.innerHTML = "";
     const tbl = document.createElement("table");
-    tbl.innerHTML = "<thead><tr><th>#</th><th>輪次</th><th>獎項</th><th>獎品</th><th>姓名</th><th>部門</th><th>工號</th><th>備註</th></tr></thead>";
+    tbl.innerHTML = "<thead><tr><th>#</th><th>輪次</th><th>獎項</th><th>獎品</th><th>工號</th><th>姓名</th><th>單位</th><th>備註</th></tr></thead>";
     const tb = document.createElement("tbody");
     S.forEach((s, i) => { const r = state.results[i]; if (!r) return; const tr = document.createElement("tr");
-      [i + 1, R[r.round].label, r.roundTitle, r.prize, r.name, r.dept, r.empId, (state.pending || []).includes(i) ? "揭曉中" : ""].forEach(v => { const td = document.createElement("td"); td.textContent = v ?? ""; tr.appendChild(td); });
+      [i + 1, R[r.round].label, r.roundTitle, r.prize, r.empId, r.name, r.dept, (state.pending || []).includes(i) ? "揭曉中" : ""].forEach(v => { const td = document.createElement("td"); td.textContent = v ?? ""; tr.appendChild(td); });
       tb.appendChild(tr); });
     tbl.appendChild(tb); body.appendChild(tbl);
     if (!tb.children.length) body.insertAdjacentHTML("beforeend", "<p style='margin-top:20px;font-size:22px;color:#ffffff90'>尚未抽出任何獎項。</p>");
@@ -855,7 +860,7 @@ if (typeof module !== "undefined") module.exports = Core;
     const dep = ["業務部", "財務部", "人資部", "研發部", "製造部", "品保部", "資訊部", "行銷部", "總務部", "採購部"];
     const out = [], used = new Set();
     for (let i = 0; out.length < n; i++) { const nm = sur[(i * 7) % sur.length] + giv[(i * 5 + Math.floor(i / sur.length)) % giv.length]; if (used.has(nm)) continue; used.add(nm); out.push(`E${String(out.length + 1).padStart(3, "0")},${nm},${dep[out.length % dep.length]}`); }
-    return "工號,姓名,部門\n" + out.join("\n");
+    return "工號,姓名,單位\n" + out.join("\n");
   }
 
   function renderSetup() {

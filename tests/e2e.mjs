@@ -124,6 +124,8 @@ try {
   check(s1.csvLines === 1 + 83, `A: CSV has header + 83 rows (${s1.csvLines} lines)`);
   check(await ev("!document.querySelector('.c-redraw') && !document.body.innerHTML.includes('補抽')"), "A: no redraw button or 補抽 text remains on the page");
   await ev("document.querySelector('#btnFinaleList').click(); true"); await sleep(300); await shot("A-results");
+  const hdr = await ev("[...document.querySelectorAll('#resBody th')].map(t => t.textContent).join(',') + '|' + Core.csv(window.__app.state, window.__app.slots()).split('\\r\\n')[0]");
+  check(hdr === "#,輪次,獎項,獎品,工號,姓名,單位,備註|序號,輪次,獎項,獎品,工號,姓名,單位,時間", `A: results table and CSV use 工號/姓名/單位 (${hdr})`);
 
   // ---- run 2: batch mode ----
   await ev("document.querySelector('#btnResClose').click(); document.querySelector('#tSetup').click(); window.confirm = () => true; document.querySelector('#sReset').click(); document.querySelector('#sBatch').checked = true; document.querySelector('#sStart').click(); true");

@@ -45,10 +45,17 @@ test("3C names are used in order", () => {
 });
 
 test("parsePeople: header, 1/2/3 columns, dedupe, BOM, full-width comma", () => {
-  const { people, dupes } = Core.parsePeople("\uFEFF工號,姓名,部門\nA1,王一,業務\nA1,王一,業務\n陳二,財務\n林三\n張四，人資\n\n");
+  const { people, dupes } = Core.parsePeople("\uFEFF工號,姓名,單位\nA1,王一,業務\nA1,王一,業務\n陳二,財務\n林三\n張四，人資\n\n");
   assert.strictEqual(people.length, 4);
   assert.strictEqual(dupes.length, 1);
   same(people.map(p => [p.empId, p.name, p.dept]), [["A1", "王一", "業務"], ["", "陳二", "財務"], ["", "林三", ""], ["", "張四", "人資"]]);
+});
+
+test("parsePeople: 工號 姓名 單位 with tab (Excel paste) or spaces, header skipped", () => {
+  const tab = Core.parsePeople("工號\t姓名\t單位\nE001\t王小明\t業務部\nE002\t陳美玲\t財務部").people;
+  same(tab.map(p => [p.empId, p.name, p.dept]), [["E001", "王小明", "業務部"], ["E002", "陳美玲", "財務部"]]);
+  const sp = Core.parsePeople("\n  工號 姓名 單位\nE001  王小明 業務部\nE003 林三 人資").people;
+  same(sp.map(p => [p.empId, p.name, p.dept]), [["E001", "王小明", "業務部"], ["E003", "林三", "人資"]]);
 });
 
 test("full run single mode: 83 unique winners, no repeats", () => {
@@ -100,8 +107,8 @@ test("csv export: header, rows, escaping", () => {
   Core.draw(st, slots, people); Core.confirm(st);
   const out = Core.csv(st, slots).split("\r\n");
   assert.strictEqual(out.length, 2);
-  assert.strictEqual(out[0], "序號,輪次,獎項,獎品,姓名,部門,工號,時間");
-  assert.match(out[1], /^1,第一輪,王品商品卡,500元,"王""一",業務,A1,\d{4}-\d\d-\d\d /);
+  assert.strictEqual(out[0], "序號,輪次,獎項,獎品,工號,姓名,單位,時間");
+  assert.match(out[1], /^1,第一輪,王品商品卡,500元,A1,"王""一",業務,\d{4}-\d\d-\d\d /);
 });
 
 test("rngInt is in range and roughly uniform", () => {
