@@ -33,14 +33,23 @@ const phase = () => ev("window.__app.phase");
 async function until(fn, ms = 15000) { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(40); } return false; }
 async function load(url = pageUrl) { await send("Page.navigate", { url }); await until(() => ev("!!window.__app").catch(() => false)); }
 
-async function runAll({ tag, redrawAtRound, reloadAtDraw }) {
-  const seenIntro = new Set(), seenCap = new Set(), seenRev = new Set(); let draws = 0, redrawn = false, reloaded = false;
+// real mouse click at the centre of the element; true only if the element is actually on top there
+async function clickSel(sel) {
+  const r = await ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, top = document.elementFromPoint(x, y); return { x, y, hit: !!top && (top === e || e.contains(top)), top: top ? top.className || top.id || top.tagName : "" }; })()`);
+  if (!r) return { hit: false, top: "missing" };
+  for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: r.x, y: r.y, button: "left", clickCount: 1 });
+  return r;
+}
+
+async function runAll({ tag, reloadAtDraw, mouse }) {
+  const seenIntro = new Set(), seenCap = new Set(), seenRev = new Set(); let draws = 0, reloaded = false, nextOk = 0, nextBad = [], capOk = 0, capBad = [];
   for (let guard = 0; guard < 3000; guard++) {
     const ph = await phase();
     const st = await ev("(() => { const a = window.__app, S = a.slots(); let c = 0; while (c < S.length && a.state.results[c]) c++; const p = a.state.pending; return { cur: c, round: S[Math.min(c, S.length - 1)].round, pr: p && p.length ? S[p[0]].round : 0, n: p ? p.length : 0 }; })()");
     if (ph === "finale") break;
     if (ph === "intro") { if (!seenIntro.has(st.round)) { seenIntro.add(st.round); await sleep(300); await shot(`${tag}-r${st.round}-0-intro`); } await space(); }
-    else if (ph === "idle") { if (await ev("document.querySelector('#btnDraw').disabled")) break; if (draws === 0 || draws === 1) await shot(`${tag}-idle-${draws}`); await space(); draws++;
+    else if (ph === "idle") { if (await ev("document.querySelector('#btnDraw').disabled")) break; if (draws === 0 || draws === 1) await shot(`${tag}-idle-${draws}`);
+      if (mouse) await clickSel("#btnDraw"); else await space(); draws++;
       if (draws === 1) { await sleep(900 / 6 + 300); await shot(`${tag}-animating`); } }
     else if (ph === "capsule") {
       if (reloadAtDraw && draws === reloadAtDraw && !reloaded) {
@@ -55,22 +64,19 @@ async function runAll({ tag, redrawAtRound, reloadAtDraw }) {
         continue;
       }
       if (!seenCap.has(st.pr)) { seenCap.add(st.pr); await sleep(700); await shot(`${tag}-r${st.pr}-1-capsule`); }
-      await space();
+      if (mouse) { await sleep(700); const r = await clickSel("#rvRow .bigcap"); await sleep(80); if ((await phase()) !== "capsule") capOk++; else { capBad.push(r.top); await space(); } }
+      else await space();
     }
     else if (ph === "revealed") {
       if (!seenRev.has(st.pr)) { seenRev.add(st.pr); await sleep(250); await shot(`${tag}-r${st.pr}-2-revealed`); }
-      if (redrawAtRound && st.pr === redrawAtRound && !redrawn) {
-        redrawn = true;
-        const old = await ev("window.__app.state.results[window.__app.state.pending[0]].name");
-        await ev("window.confirm = () => true; document.querySelector('#rvRow .c-redraw').click(); true");
-        await until(async () => (await phase()) === "revealed" && (await ev("document.querySelector('#rvRow .c-tag:not(.hidden)') !== null")));
-        const nw = await ev("document.querySelector('#rvRow .c-name').textContent");
-        await sleep(200); await shot(`${tag}-r${st.pr}-3-redraw`);
-        check(nw && nw !== old, `${tag}: redraw replaces ${old} with ${nw}`);
-      }
-      await space();
+      if (mouse) { const r = await clickSel("#btnNext"); await sleep(80); if ((await phase()) !== "revealed") nextOk++; else { nextBad.push(r.top); await space(); } }
+      else await space();
     }
     else await sleep(40);
+  }
+  if (mouse) {
+    check(capBad.length === 0 && capOk > 0, `${tag}: clicking the capsule opens it (${capOk} ok${capBad.length ? ", blocked by: " + [...new Set(capBad)].join("/") : ""})`);
+    check(nextBad.length === 0 && nextOk > 0, `${tag}: clicking 下一顆 advances (${nextOk} ok${nextBad.length ? ", blocked by: " + [...new Set(nextBad)].join("/") : ""})`);
   }
   await sleep(1200); await shot(`${tag}-finale`);
   return draws;
@@ -98,24 +104,24 @@ try {
   await ev("window.confirm = () => true; document.querySelector('#sDemo').click(); true");
   await sleep(200); await shot("00-setup");
 
-  // ---- run 1: single mode with one redraw and one refresh ----
+  // ---- run 1: single mode, driven by real mouse clicks, with one refresh ----
   await ev("document.querySelector('#sStart').click(); true");
-  const draws1 = await runAll({ tag: "A", redrawAtRound: 2, reloadAtDraw: 5 });
+  const draws1 = await runAll({ tag: "A", reloadAtDraw: 5, mouse: true });
   const s1 = await ev(`(() => { const a = window.__app, S = a.slots(), st = a.state, rs = Object.values(st.results);
     const per = [1,2,3,4,5].map(r => rs.filter(x => x.round === r).length);
-    return { n: rs.length, uniq: new Set(rs.map(r => r.key)).size, per, absent: st.absent.map(x => x.key), clash: rs.some(r => st.absent.some(a => a.key === r.key)),
+    return { n: rs.length, uniq: new Set(rs.map(r => r.key)).size, per,
       prizeOk: S.every((s, i) => st.results[i] && st.results[i].prize === s.prize), pending: st.pending, csvLines: Core.csv(st, S).split("\\r\\n").length }; })()`);
   check(draws1 === 83, `A: 83 draws in single mode (got ${draws1})`);
   check(s1.n === 83 && s1.uniq === 83, `A: 83 results, all unique people (${s1.uniq})`);
   check(JSON.stringify(s1.per) === "[40,10,20,10,3]", `A: per-round counts ${JSON.stringify(s1.per)}`);
-  check(s1.absent.length === 1 && !s1.clash, `A: 1 absent person, never a winner`);
   check(s1.prizeOk, "A: every slot's prize matches the configured order");
-  check(s1.csvLines === 1 + 83 + 4, `A: CSV has header + 83 rows + absent section (${s1.csvLines} lines)`);
+  check(s1.csvLines === 1 + 83, `A: CSV has header + 83 rows (${s1.csvLines} lines)`);
+  check(await ev("!document.querySelector('.c-redraw') && !document.body.innerHTML.includes('補抽')"), "A: no redraw button or 補抽 text remains on the page");
   await ev("document.querySelector('#btnFinaleList').click(); true"); await sleep(300); await shot("A-results");
 
   // ---- run 2: batch mode ----
   await ev("document.querySelector('#btnResClose').click(); document.querySelector('#tSetup').click(); window.confirm = () => true; document.querySelector('#sReset').click(); document.querySelector('#sBatch').checked = true; document.querySelector('#sStart').click(); true");
-  const draws2 = await runAll({ tag: "B" });
+  const draws2 = await runAll({ tag: "B", mouse: true });
   const s2 = await ev(`(() => { const rs = Object.values(window.__app.state.results); return { n: rs.length, uniq: new Set(rs.map(r => r.key)).size }; })()`);
   check(draws2 === 8 + 10 + 4 + 10 + 3, `B: batch mode needs 35 draws (got ${draws2})`);
   check(s2.n === 83 && s2.uniq === 83, `B: 83 unique winners in batch mode`);

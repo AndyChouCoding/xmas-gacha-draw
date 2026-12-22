@@ -181,11 +181,6 @@
   .c-dept { color: #7a5a3a; font-weight: 700; min-height: 1em; }
   .single .c-dept { font-size: 32px; margin-top: 6px; }
   .multi .c-dept { font-size: 20px; margin-top: 4px; }
-  .c-tag { position: absolute; right: 14px; top: 14px; background: #e03131; color: #fff; font-weight: 800; border-radius: 8px; padding: 2px 10px; font-size: 18px; }
-  .c-redraw { margin-top: 16px; background: #00000012; color: #7a5a3a; border-radius: 999px; font-weight: 700; border: 1px dashed #7a5a3a80; }
-  .single .c-redraw { font-size: 20px; padding: 8px 22px; }
-  .multi .c-redraw { font-size: 15px; padding: 5px 12px; }
-  .c-redraw:hover { background: #00000022; }
 
   /* intro / finale */
   #intro .i-round, #finale .i-round { font-size: 40px; font-weight: 800; letter-spacing: 8px; color: #ffffffcc; }
@@ -389,10 +384,10 @@ const Core = (() => {
 
   function newState() {
     return { v: 1, title: "2027 尾牙抽獎", peopleText: "", prizes3c: DEFAULT_3C.slice(), batch: false, sound: true,
-      started: false, results: {}, absent: [], pending: null, introShown: 0 };
+      started: false, results: {}, pending: null, introShown: 0 };
   }
 
-  const usedKeys = st => new Set([...Object.values(st.results).map(r => r.key), ...st.absent.map(a => a.key)]);
+  const usedKeys = st => new Set(Object.values(st.results).map(r => r.key));
   function pool(st, people) { const u = usedKeys(st); return people.filter(p => !u.has(p.key)); }
   function cursor(st, slots) { let i = 0; while (i < slots.length && st.results[i]) i++; return i; }
 
@@ -424,22 +419,11 @@ const Core = (() => {
     const start = cursor(st, slots), out = [];
     for (let k = 0; k < n; k++) {
       const j = rng(avail.length), p = avail.splice(j, 1)[0], s = slots[start + k];
-      st.results[start + k] = { ...p, round: s.round, roundTitle: s.roundTitle, prize: s.prize, time: now, redraw: false };
+      st.results[start + k] = { ...p, round: s.round, roundTitle: s.roundTitle, prize: s.prize, time: now };
       out.push(start + k);
     }
     st.pending = out;
     return out;
-  }
-
-  function redraw(st, slotIdx, people, rng = rngInt, now = Date.now()) {
-    const r = st.results[slotIdx];
-    if (!r) return null;
-    const avail = pool(st, people).filter(p => p.key !== r.key);
-    if (!avail.length) return null;
-    st.absent.push({ key: r.key, empId: r.empId, name: r.name, dept: r.dept, round: r.round, roundTitle: r.roundTitle, prize: r.prize, time: now });
-    const p = pick(avail, rng);
-    st.results[slotIdx] = { ...p, round: r.round, roundTitle: r.roundTitle, prize: r.prize, time: now, redraw: true };
-    return st.results[slotIdx];
   }
 
   function confirm(st) { st.pending = null; }
@@ -447,16 +431,12 @@ const Core = (() => {
   function csv(st, slots) {
     const q = v => { v = String(v ?? ""); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     const t = ms => { const d = new Date(ms), z = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
-    const rows = [["序號", "輪次", "獎項", "獎品", "姓名", "部門", "工號", "補抽", "時間"]];
-    slots.forEach((s, i) => { const r = st.results[i]; if (r) rows.push([i + 1, ROUNDS[r.round].label, r.roundTitle, r.prize, r.name, r.dept, r.empId, r.redraw ? "是" : "", t(r.time)]); });
-    if (st.absent.length) {
-      rows.push([]); rows.push(["未到現場（已取消資格）"]); rows.push(["", "輪次", "獎項", "獎品", "姓名", "部門", "工號", "", "時間"]);
-      st.absent.forEach(a => rows.push(["", ROUNDS[a.round].label, a.roundTitle, a.prize, a.name, a.dept, a.empId, "", t(a.time)]));
-    }
+    const rows = [["序號", "輪次", "獎項", "獎品", "姓名", "部門", "工號", "時間"]];
+    slots.forEach((s, i) => { const r = st.results[i]; if (r) rows.push([i + 1, ROUNDS[r.round].label, r.roundTitle, r.prize, r.name, r.dept, r.empId, t(r.time)]); });
     return rows.map(r => r.map(q).join(",")).join("\r\n");
   }
 
-  return { ROUNDS, DEFAULT_3C, buildSlots, parsePeople, newState, pool, cursor, nextCount, draw, redraw, confirm, csv, rngInt };
+  return { ROUNDS, DEFAULT_3C, buildSlots, parsePeople, newState, pool, cursor, nextCount, draw, confirm, csv, rngInt };
 })();
 if (typeof module !== "undefined") module.exports = Core;
 </script>
@@ -750,7 +730,6 @@ if (typeof module !== "undefined") module.exports = Core;
     card.querySelector(".c-prize").textContent = round === 4 ? r.prize : `${r.roundTitle} ${r.prize}`;
     card.querySelector(".c-name").textContent = r.name;
     card.querySelector(".c-dept").textContent = r.dept || "";
-    card.querySelector(".c-tag").classList.toggle("hidden", !r.redraw);
   }
 
   function showReveal(idxs, fromMachine) {
@@ -763,10 +742,9 @@ if (typeof module !== "undefined") module.exports = Core;
     idxs.forEach(i => {
       const it = document.createElement("div"); it.className = "item"; it.dataset.idx = i; it.style.setProperty("--c", c);
       it.innerHTML = `<div class="rays"></div><div class="bigcap wait ${round >= 4 ? "glow" : ""}"><div class="half top"><div class="q">?</div></div><div class="half bot"></div></div>
-        <div class="card"><div class="c-tag hidden">補抽</div><div class="c-prize"></div><div class="c-name"></div><div class="c-dept"></div><button class="c-redraw">不在現場・補抽</button></div>`;
+        <div class="card"><div class="c-prize"></div><div class="c-name"></div><div class="c-dept"></div></div>`;
       it.querySelector(".rays").style.setProperty("--rc", round === 4 ? "#cfe3ff55" : round === 5 ? "#ffd43b55" : "#ffffff30");
       fillCard(it.querySelector(".card"), state.results[i], round);
-      it.querySelector(".c-redraw").addEventListener("click", e => { e.stopPropagation(); doRedraw(it, i, round); });
       it.querySelector(".bigcap").addEventListener("click", () => { if (phase === "capsule") openAll(); });
       row.appendChild(it);
     });
@@ -811,6 +789,7 @@ if (typeof module !== "undefined") module.exports = Core;
   function openOne(item, round, isLast) {
     const cap = item.querySelector(".bigcap"), top = cap.querySelector(".top"), bot = cap.querySelector(".bot"), card = item.querySelector(".card"), rays = item.querySelector(".rays");
     cap.classList.remove("wait");
+    cap.style.pointerEvents = "none"; // flying shell halves stay in the DOM; keep them from covering the 下一顆 button
     const single = !item.parentElement.classList.contains("multi");
     top.animate([{ transform: "none", opacity: 1 }, { transform: "translate(-60px,-320px) rotate(-40deg)", opacity: 0 }], { duration: T(700), easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" });
     bot.animate([{ transform: "none", opacity: 1 }, { transform: "translate(60px,320px) rotate(30deg)", opacity: 0 }], { duration: T(700), easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" });
@@ -827,24 +806,6 @@ if (typeof module !== "undefined") module.exports = Core;
     else if (round === 4) { FX.burst(cx, cy, 80, ["#ffffff", "#cfe3ff", "#9ec5ff", "#ffd43b"], "star", 18); FX.confetti(160, ["#ffffff", "#cfe3ff", "#9fb3c8", "#ffd43b"]); }
     else { FX.coins(cx, cy, 60); FX.fireworks(5200); FX.confetti(260, ["#ffd43b", "#ff6b6b", "#ffffff", "#ff922b"]); }
     if (isLast) Sfx.fanfare(round);
-  }
-
-  async function doRedraw(item, idx, round) {
-    if (phase !== "revealed") return;
-    const r = state.results[idx];
-    if (!confirm(`確定「${r.name}」不在現場，取消資格並重新抽出這份獎品？`)) return;
-    const nr = Core.redraw(state, idx, people);
-    if (!nr) { alert("名單裡已經沒有可以補抽的人了！"); return; }
-    save();
-    phase = "opening";
-    const card = item.querySelector(".card");
-    await card.animate([{ transform: "translate(-50%,-50%) rotateY(0)" }, { transform: "translate(-50%,-50%) rotateY(90deg)" }], { duration: T(250), fill: "forwards" }).finished;
-    fillCard(card, nr, round);
-    Sfx.pop();
-    await card.animate([{ transform: "translate(-50%,-50%) rotateY(-90deg)" }, { transform: "translate(-50%,-50%) rotateY(0)" }], { duration: T(300), fill: "forwards" }).finished;
-    const box = item.getBoundingClientRect(), sb = stage.getBoundingClientRect(), k = sb.width / 1600;
-    FX.burst((box.left + box.width / 2 - sb.left) / k, (box.top + box.height / 2 - sb.top) / k, 40, capColors(round), "star", 12);
-    phase = "revealed";
   }
 
   function next() {
@@ -869,16 +830,10 @@ if (typeof module !== "undefined") module.exports = Core;
     tbl.innerHTML = "<thead><tr><th>#</th><th>輪次</th><th>獎項</th><th>獎品</th><th>姓名</th><th>部門</th><th>工號</th><th>備註</th></tr></thead>";
     const tb = document.createElement("tbody");
     S.forEach((s, i) => { const r = state.results[i]; if (!r) return; const tr = document.createElement("tr");
-      [i + 1, R[r.round].label, r.roundTitle, r.prize, r.name, r.dept, r.empId, r.redraw ? "補抽" : (state.pending || []).includes(i) ? "揭曉中" : ""].forEach(v => { const td = document.createElement("td"); td.textContent = v ?? ""; tr.appendChild(td); });
+      [i + 1, R[r.round].label, r.roundTitle, r.prize, r.name, r.dept, r.empId, (state.pending || []).includes(i) ? "揭曉中" : ""].forEach(v => { const td = document.createElement("td"); td.textContent = v ?? ""; tr.appendChild(td); });
       tb.appendChild(tr); });
     tbl.appendChild(tb); body.appendChild(tbl);
     if (!tb.children.length) body.insertAdjacentHTML("beforeend", "<p style='margin-top:20px;font-size:22px;color:#ffffff90'>尚未抽出任何獎項。</p>");
-    if (state.absent.length) {
-      const h = document.createElement("h3"); h.textContent = `未到現場（已取消資格）${state.absent.length} 人`; body.appendChild(h);
-      const t2 = document.createElement("table"); const b2 = document.createElement("tbody");
-      state.absent.forEach(a => { const tr = document.createElement("tr"); [R[a.round].label, a.roundTitle, a.prize, a.name, a.dept, a.empId].forEach(v => { const td = document.createElement("td"); td.textContent = v ?? ""; tr.appendChild(td); }); b2.appendChild(tr); });
-      t2.appendChild(b2); body.appendChild(t2);
-    }
     $("#results").classList.remove("hidden");
   }
   function exportCSV() {
@@ -973,7 +928,7 @@ if (typeof module !== "undefined") module.exports = Core;
   $("#sStart").addEventListener("click", startFromSetup);
   $("#sReset").addEventListener("click", () => {
     if (!confirm("確定要清除所有抽獎結果嗎？（名單與設定會保留，此動作無法復原）")) return;
-    Object.assign(state, { results: {}, absent: [], pending: null, introShown: 0, started: false }); save(); renderSetup();
+    Object.assign(state, { results: {}, pending: null, introShown: 0, started: false }); save(); renderSetup();
   });
 
   addEventListener("keydown", e => {

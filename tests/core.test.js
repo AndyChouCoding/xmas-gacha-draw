@@ -83,36 +83,25 @@ test("pending draw is fixed: drawing again before confirm returns same result", 
   assert.strictEqual(restored.results[b[0]].name, name);
 });
 
-test("redraw: absent person excluded forever, replacement is new", () => {
-  const st = Core.newState(), people = makePeople(100), slots = Core.buildSlots(st.prizes3c);
-  const [i] = Core.draw(st, slots, people), first = st.results[i];
-  const nr = Core.redraw(st, i, people);
-  assert.notStrictEqual(nr.key, first.key);
-  assert.ok(nr.redraw);
-  assert.strictEqual(st.absent.length, 1);
-  Core.confirm(st);
-  runAll(st, people);
-  const winners = Object.values(st.results).map(r => r.key);
-  assert.ok(!winners.includes(first.key), "absent person never wins later");
-  assert.strictEqual(new Set(winners).size, 83);
-});
-
-test("pool exhaustion: draw and redraw return null instead of repeating", () => {
+test("pool exhaustion: draw returns null instead of repeating", () => {
   const st = Core.newState(), people = makePeople(3), slots = Core.buildSlots(st.prizes3c);
   runAll(st, people);
   assert.strictEqual(Object.keys(st.results).length, 3);
   assert.strictEqual(Core.draw(st, slots, people), null);
-  assert.strictEqual(Core.redraw(st, 0, people), null);
-  assert.strictEqual(st.absent.length, 0, "failed redraw leaves state untouched");
 });
 
-test("csv export: header, rows, absent section, escaping", () => {
-  const st = Core.newState(), people = Core.parsePeople('A1,"王,一",業務\nA2,陳二,財務\nA3,林三,人資').people, slots = Core.buildSlots(st.prizes3c);
-  const [i] = Core.draw(st, slots, people); Core.redraw(st, i, people); Core.confirm(st);
+test("redraw feature is gone", () => {
+  assert.strictEqual(Core.redraw, undefined);
+  assert.ok(!("absent" in Core.newState()));
+});
+
+test("csv export: header, rows, escaping", () => {
+  const st = Core.newState(), people = Core.parsePeople('A1,王"一,業務').people, slots = Core.buildSlots(st.prizes3c);
+  Core.draw(st, slots, people); Core.confirm(st);
   const out = Core.csv(st, slots).split("\r\n");
-  assert.strictEqual(out[0], "序號,輪次,獎項,獎品,姓名,部門,工號,補抽,時間");
-  assert.match(out[1], /^1,第一輪,王品商品卡,500元,.+,是,/);
-  assert.ok(out.includes("未到現場（已取消資格）"));
+  assert.strictEqual(out.length, 2);
+  assert.strictEqual(out[0], "序號,輪次,獎項,獎品,姓名,部門,工號,時間");
+  assert.match(out[1], /^1,第一輪,王品商品卡,500元,"王""一",業務,A1,\d{4}-\d\d-\d\d /);
 });
 
 test("rngInt is in range and roughly uniform", () => {
