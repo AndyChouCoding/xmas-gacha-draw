@@ -7,7 +7,8 @@ import os from "node:os";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const pageUrl = "file://" + path.join(here, "..", "index.html") + "?speed=6";
+const fileUrl = "file://" + path.join(here, "..", "index.html");
+const pageUrl = fileUrl + "?speed=6";
 const shots = process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), "gacha-shots-"));
 fs.mkdirSync(shots, { recursive: true });
 const CHROME = process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -30,7 +31,7 @@ async function shot(name) { const r = await send("Page.captureScreenshot", { for
 const space = async () => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, code: "Space", key: " ", windowsVirtualKeyCode: 32 }); };
 const phase = () => ev("window.__app.phase");
 async function until(fn, ms = 15000) { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(40); } return false; }
-async function load() { await send("Page.navigate", { url: pageUrl }); await until(() => ev("!!window.__app").catch(() => false)); }
+async function load(url = pageUrl) { await send("Page.navigate", { url }); await until(() => ev("!!window.__app").catch(() => false)); }
 
 async function runAll({ tag, redrawAtRound, reloadAtDraw }) {
   const seenIntro = new Set(), seenCap = new Set(), seenRev = new Set(); let draws = 0, redrawn = false, reloaded = false;
@@ -39,7 +40,7 @@ async function runAll({ tag, redrawAtRound, reloadAtDraw }) {
     const st = await ev("(() => { const a = window.__app, S = a.slots(); let c = 0; while (c < S.length && a.state.results[c]) c++; const p = a.state.pending; return { cur: c, round: S[Math.min(c, S.length - 1)].round, pr: p && p.length ? S[p[0]].round : 0, n: p ? p.length : 0 }; })()");
     if (ph === "finale") break;
     if (ph === "intro") { if (!seenIntro.has(st.round)) { seenIntro.add(st.round); await sleep(300); await shot(`${tag}-r${st.round}-0-intro`); } await space(); }
-    else if (ph === "idle") { if (draws === 0 || draws === 1) await shot(`${tag}-idle-${draws}`); await space(); draws++;
+    else if (ph === "idle") { if (await ev("document.querySelector('#btnDraw').disabled")) break; if (draws === 0 || draws === 1) await shot(`${tag}-idle-${draws}`); await space(); draws++;
       if (draws === 1) { await sleep(900 / 6 + 300); await shot(`${tag}-animating`); } }
     else if (ph === "capsule") {
       if (reloadAtDraw && draws === reloadAtDraw && !reloaded) {
@@ -80,7 +81,21 @@ try {
   await send("Page.enable"); await send("Runtime.enable"); await send("Network.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
   await load(); await ev("localStorage.clear(); true"); await load();
-  await ev("document.querySelector('#sDemo').click(); true");
+  const pre = await ev("document.querySelector('#peopleCount').textContent");
+  check(pre.startsWith("共 30 人"), `first visit preloads 30 people (${pre})`);
+  await shot("00-setup-30");
+
+  // ---- visual pass at real speed: machine sequence ----
+  await load(fileUrl);
+  await ev("document.querySelector('#sStart').click(); true");
+  await until(async () => (await phase()) === "intro"); await space();
+  await until(async () => (await phase()) === "idle"); await sleep(1500); await shot("M-0-idle");
+  const t0 = Date.now(); await space();
+  for (const [ms, nm] of [[550, "M-1-coin"], [1900, "M-2-crank"], [3500, "M-3-drop"], [4600, "M-4-flap"]]) { await sleep(Math.max(0, ms - (Date.now() - t0))); await shot(nm); }
+  await until(async () => (await phase()) === "capsule");
+  await ev("localStorage.clear(); true"); await load();
+
+  await ev("window.confirm = () => true; document.querySelector('#sDemo').click(); true");
   await sleep(200); await shot("00-setup");
 
   // ---- run 1: single mode with one redraw and one refresh ----
@@ -104,6 +119,14 @@ try {
   const s2 = await ev(`(() => { const rs = Object.values(window.__app.state.results); return { n: rs.length, uniq: new Set(rs.map(r => r.key)).size }; })()`);
   check(draws2 === 8 + 10 + 4 + 10 + 3, `B: batch mode needs 35 draws (got ${draws2})`);
   check(s2.n === 83 && s2.uniq === 83, `B: 83 unique winners in batch mode`);
+
+  // ---- run 3: 30 people, list runs out before prizes do ----
+  await ev("document.querySelector('#btnResClose').click(); document.querySelector('#finale').classList.add('hidden'); true");
+  await ev("document.querySelector('#tSetup').click(); window.confirm = () => true; document.querySelector('#sReset').click(); document.querySelector('#sDemo30').click(); document.querySelector('#sStart').click(); true");
+  await runAll({ tag: "C" });
+  const s3 = await ev(`(() => { const rs = Object.values(window.__app.state.results), b = document.querySelector("#btnDraw"); return { n: rs.length, uniq: new Set(rs.map(r => r.key)).size, ph: window.__app.phase, dis: b.disabled, txt: b.textContent }; })()`);
+  check(s3.n === 30 && s3.uniq === 30 && s3.ph === "idle" && s3.dis && s3.txt === "名單已抽完", `C: 30 people → 30 prizes, then draw button stops (${JSON.stringify(s3)})`);
+  await shot("C-exhausted");
 
   const errs = events.filter(e => e.method === "Runtime.exceptionThrown").map(e => e.params.exceptionDetails.exception?.description || e.params.exceptionDetails.text);
   check(errs.length === 0, `no JS exceptions ${errs.length ? JSON.stringify(errs) : ""}`);
