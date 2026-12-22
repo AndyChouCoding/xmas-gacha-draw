@@ -116,3 +116,40 @@ test("rngInt is in range and roughly uniform", () => {
   for (let i = 0; i < 50000; i++) c[Core.rngInt(5)]++;
   c.forEach(v => assert.ok(v > 9000 && v < 11000, String(c)));
 });
+
+test("one win per person: same 工號 listed twice (typo in 姓名/單位) counts as one person", () => {
+  const { people, dupes } = Core.parsePeople("E001,王小明,業務部\ne001,王小名,業務\nE002,陳美玲,財務部");
+  assert.strictEqual(people.length, 2);
+  assert.strictEqual(dupes.length, 1);
+  const st = Core.newState(), slots = Core.buildSlots(st.prizes3c);
+  runAll(st, people);
+  same(Object.values(st.results).map(r => r.empId).sort(), ["E001", "E002"]);
+});
+
+test("one win per person: editing a winner's 姓名/單位 afterwards does not make them eligible again", () => {
+  const st = Core.newState(), slots = Core.buildSlots(st.prizes3c);
+  Core.draw(st, slots, Core.parsePeople("E001,王小明,業務部").people); Core.confirm(st);
+  const edited = Core.parsePeople("E001,王曉明,業務一部\nE002,陳美玲,財務部").people;
+  same(Core.pool(st, edited).map(p => p.empId), ["E002"]);
+});
+
+test("one win per person: results saved by older versions (old key format) are still matched by 工號", () => {
+  const st = Core.newState();
+  st.results[0] = { key: "E001|王小明|業務部", empId: "E001", name: "王小明", dept: "業務部", round: 1, prize: "500元", time: 0 };
+  same(Core.pool(st, Core.parsePeople("E001,王小明,業務部\nE002,陳美玲,財務部").people).map(p => p.empId), ["E002"]);
+});
+
+test("one win per person: 3000 random full runs with refreshes and double presses never repeat a winner", () => {
+  for (let r = 0; r < 3000; r++) {
+    let st = Core.newState(); st.batch = r % 2 === 0;
+    const people = makePeople(83 + (r % 100)), slots = Core.buildSlots(st.prizes3c);
+    while (Core.cursor(st, slots) < slots.length) {
+      Core.draw(st, slots, people);
+      if (Math.random() < .3) st = JSON.parse(JSON.stringify(st));
+      if (Math.random() < .3) Core.draw(st, slots, people);
+      Core.confirm(st);
+    }
+    const ids = Object.values(st.results).map(Core.personId);
+    assert.strictEqual(new Set(ids).size, 83, `run ${r}`);
+  }
+});
