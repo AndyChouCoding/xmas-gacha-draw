@@ -303,7 +303,7 @@
   </div>
 
   <div id="setup">
-    <h1>⚙ 抽獎設定 <small>設定會自動儲存在這台電腦的瀏覽器裡</small></h1>
+    <h1>⚙ 抽獎設定 <small>設定會自動儲存在這台電腦的瀏覽器裡</small><small id="appVersion" style="margin-left:auto">v1.0.0</small></h1>
     <div>
       <label class="l">活動標題</label>
       <input type="text" id="sTitle">
@@ -334,6 +334,11 @@
     </div>
   </div>
 
+  <div id="locked" class="overlay hidden" style="z-index:60;background:#070b1ef8;text-align:center">
+    <div class="i-round" style="font-size:52px;font-weight:900;letter-spacing:4px;color:#ff8787">此分頁已停止抽獎</div>
+    <div style="font-size:28px;margin-top:24px;line-height:1.6;color:#ffffffd0">偵測到另一個分頁也在使用這份抽獎紀錄。<br>為避免同一人重複中獎，請關閉多餘的分頁，只保留一個分頁抽獎。</div>
+    <button onclick="location.reload()" style="margin-top:40px;font-size:28px;font-weight:900;padding:16px 44px;border-radius:40px;color:#7a1515;background:linear-gradient(#ffe066,#f59f00)">重新載入此分頁</button>
+  </div>
   <div id="autoBadge" class="hidden"><i></i>自動抽獎中・按 A 停止</div>
   <canvas id="fx" width="1600" height="900"></canvas>
 </div>
@@ -365,6 +370,9 @@ const Core = (() => {
     return s;
   }
 
+  // identity of a person: 工號 when present (so typos in 姓名/單位 or later edits cannot make a second entry), else 姓名+單位
+  function personId(p) { return p.empId ? "id:" + String(p.empId).trim().toUpperCase() : "nm:" + p.name + "|" + (p.dept || ""); }
+
   function parsePeople(text) {
     const people = [], dupes = [], seen = new Set();
     const lines = String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/);
@@ -383,7 +391,7 @@ const Core = (() => {
       else if (cols.length === 2) [name, dept] = cols;
       else name = cols[0];
       if (!name) return;
-      const key = [empId, name, dept].join("|");
+      const key = personId({ empId, name, dept });
       if (seen.has(key)) { dupes.push(name); return; }
       seen.add(key);
       people.push({ key, empId, name, dept });
@@ -396,7 +404,7 @@ const Core = (() => {
       started: false, results: {}, pending: null, introShown: 0 };
   }
 
-  const usedKeys = st => new Set(Object.values(st.results).map(r => r.key));
+  const usedKeys = st => new Set(Object.values(st.results).map(personId)); // recomputed, so older saved results are matched by 工號 too
   function pool(st, people) { const u = usedKeys(st); return people.filter(p => !u.has(p.key)); }
   function cursor(st, slots) { let i = 0; while (i < slots.length && st.results[i]) i++; return i; }
 
@@ -445,7 +453,7 @@ const Core = (() => {
     return rows.map(r => r.map(q).join(",")).join("\r\n");
   }
 
-  return { ROUNDS, DEFAULT_3C, buildSlots, parsePeople, newState, pool, cursor, nextCount, draw, confirm, csv, rngInt };
+  return { ROUNDS, DEFAULT_3C, buildSlots, personId, parsePeople, newState, pool, cursor, nextCount, draw, confirm, csv, rngInt };
 })();
 if (typeof module !== "undefined") module.exports = Core;
 </script>
@@ -465,7 +473,20 @@ if (typeof module !== "undefined") module.exports = Core;
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) { state = Object.assign(Core.newState(), s); hadSaved = true; } } catch (e) {}
   if (state.title === "2027 尾牙抽獎") state.title = "2027聖誕大抽獎"; // old default title → new default
   if (!hadSaved) state.peopleText = demoNames(30); // first visit: preload 30 sample people
-  const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+  // another tab writing the same storage would let both tabs draw the same person: detect it and lock this tab
+  let lastSaved = localStorage.getItem(KEY);
+  const otherTabChanged = () => localStorage.getItem(KEY) !== lastSaved;
+  function save() {
+    if (otherTabChanged()) { lockTab(); return false; }
+    lastSaved = JSON.stringify(state); localStorage.setItem(KEY, lastSaved); return true;
+  }
+  let tabLocked = false;
+  function lockTab() {
+    tabLocked = true; phase = "locked";
+    ["#reveal", "#intro", "#finale", "#results"].forEach(sel => document.querySelector(sel).classList.add("hidden"));
+    document.querySelector("#locked").classList.remove("hidden");
+  }
+  addEventListener("storage", e => { if (e.key === KEY && e.newValue !== lastSaved) lockTab(); });
   let people = Core.parsePeople(state.peopleText).people;
   const slots = () => Core.buildSlots(state.prizes3c);
   let phase = "setup";
@@ -676,18 +697,21 @@ if (typeof module !== "undefined") module.exports = Core;
     FX.confetti(60 + r * 20, capColors(r)); Sfx.fanfare(1);
   }
   function closeIntro() {
+    if (tabLocked) return;
     const S = slots(); state.introShown = S[Core.cursor(state, S)].round; save();
     $("#intro").classList.add("hidden"); phase = "idle"; renderPanel();
   }
 
   async function startDraw() {
+    if (tabLocked) return;
     if (phase !== "idle") return;
+    if (otherTabChanged()) { lockTab(); return; }
     const S = slots();
     if (Core.cursor(state, S) >= S.length) { showResults(); return; }
     Sfx.unlock();
     const picked = Core.draw(state, S, people);
     if (!picked) { renderPanel(); return; }
-    save(); // result is fixed before the animation (refresh cannot re-roll)
+    if (!save()) return; // result is fixed before the animation (refresh cannot re-roll)
     phase = "animating"; renderPanel();
     await animMachine(picked.length, S[picked[0]].round);
     showReveal(picked, true);
@@ -767,6 +791,7 @@ if (typeof module !== "undefined") module.exports = Core;
   }
 
   async function openAll() {
+    if (tabLocked) return;
     if (phase !== "capsule") return;
     phase = "opening"; $("#rvHint").textContent = "";
     const S = slots(), items = [...$("#rvRow").children], round = S[+items[0].dataset.idx].round;
@@ -819,8 +844,9 @@ if (typeof module !== "undefined") module.exports = Core;
   }
 
   function next() {
+    if (tabLocked) return;
     if (phase !== "revealed") return;
-    Core.confirm(state); save();
+    Core.confirm(state); if (!save()) return;
     $("#reveal").classList.add("hidden");
     Caps.refill(24);
     const S = slots();
@@ -894,12 +920,15 @@ if (typeof module !== "undefined") module.exports = Core;
     save();
   }
   function openSetup() {
+    if (tabLocked) return;
     if (!["idle", "intro", "finale", "setup"].includes(phase)) return;
     $("#intro").classList.add("hidden"); $("#finale").classList.add("hidden");
     phase = "setup"; renderSetup(); $("#setup").classList.remove("hidden");
   }
   function startFromSetup() {
+    if (tabLocked) return;
     readSetup();
+    if (tabLocked) return;
     if (!people.length) { $("#setupMsg").textContent = "請先輸入參加名單。"; return; }
     Sfx.unlock();
     state.started = true; save();
@@ -955,7 +984,7 @@ if (typeof module !== "undefined") module.exports = Core;
       if (!on) return;
       if (phase !== last) { last = phase; since = Date.now(); }
       const el = (Date.now() - since) * SPEED;
-      if (phase === "setup" || phase === "finale") { set(false); return; }
+      if (phase === "setup" || phase === "finale" || tabLocked) { set(false); return; }
       if (!$("#results").classList.contains("hidden")) { since = Date.now(); return; } // paused while the list is open
       if (phase === "intro" && el > HOLD.intro) closeIntro();
       else if (phase === "idle" && el > HOLD.idle) {
@@ -975,6 +1004,7 @@ if (typeof module !== "undefined") module.exports = Core;
 
   addEventListener("keydown", e => {
     if (e.target.matches("input, textarea")) return;
+    if (tabLocked) return;
     if (e.code === "KeyA" && !e.repeat && phase !== "setup") { e.preventDefault(); Auto.toggle(); return; }
     if (e.code !== "Space" && e.code !== "Enter") return;
     if (!$("#results").classList.contains("hidden")) return;
@@ -991,7 +1021,7 @@ if (typeof module !== "undefined") module.exports = Core;
   renderSetup();
   if (state.started) startFromSetup();
 
-  window.__app = { get state() { return state; }, get phase() { return phase; }, slots, people: () => people, demoNames, get auto() { return Auto.on; } };
+  window.__app = { get state() { return state; }, get phase() { return phase; }, slots, people: () => people, demoNames, get auto() { return Auto.on; }, get locked() { return tabLocked; } };
 })();
 </script>
 </body>
