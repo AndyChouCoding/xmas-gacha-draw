@@ -14,7 +14,7 @@ fs.mkdirSync(shots, { recursive: true });
 const CHROME = process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const port = 9300 + Math.floor(Math.random() * 500);
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "gacha-prof-"));
-const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--no-first-run", "--autoplay-policy=no-user-gesture-required", "about:blank"], { stdio: "ignore" });
+const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--no-first-run", "--mute-audio", "--autoplay-policy=no-user-gesture-required", "about:blank"], { stdio: "ignore" });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const fail = [], ok = [];
 const check = (cond, msg) => { (cond ? ok : fail).push(msg); console.log((cond ? "PASS " : "FAIL ") + msg); };
@@ -141,6 +141,17 @@ try {
   const s3 = await ev(`(() => { const rs = Object.values(window.__app.state.results), b = document.querySelector("#btnDraw"); return { n: rs.length, uniq: new Set(rs.map(r => r.key)).size, ph: window.__app.phase, dis: b.disabled, txt: b.textContent }; })()`);
   check(s3.n === 30 && s3.uniq === 30 && s3.ph === "idle" && s3.dis && s3.txt === "名單已抽完", `C: 30 people → 30 prizes, then draw button stops (${JSON.stringify(s3)})`);
   await shot("C-exhausted");
+
+  // ---- another tab writes the same saved state: this tab must lock and not draw ----
+  await ev("document.querySelector('#tSetup').click(); window.confirm = () => true; document.querySelector('#sReset').click(); document.querySelector('#sDemo').click(); document.querySelector('#sStart').click(); true");
+  await until(async () => (await phase()) === "intro"); await space(); await until(async () => (await phase()) === "idle");
+  await ev("(() => { const k = 'gashapon-draw-v1', o = JSON.parse(localStorage.getItem(k)); o.introShown = 5; localStorage.setItem(k, JSON.stringify(o)); return true; })()");
+  const before = await ev("Object.keys(window.__app.state.results).length");
+  await space(); await sleep(600); await keyA(); await sleep(1500);
+  const lk = await ev("({ locked: window.__app.locked, shown: !document.querySelector('#locked').classList.contains('hidden'), n: Object.keys(window.__app.state.results).length, auto: window.__app.auto })");
+  check(lk.locked && lk.shown && lk.n === before && !lk.auto, `second tab detected: this tab locks and draws nothing (${JSON.stringify(lk)})`);
+  await shot("E-locked");
+  await load();
 
   // ---- run 4: auto mode via the A key ----
   await ev("document.querySelector('#tSetup').click(); window.confirm = () => true; document.querySelector('#sReset').click(); document.querySelector('#sDemo').click(); document.querySelector('#sBatch').checked = true; document.querySelector('#sStart').click(); true");
