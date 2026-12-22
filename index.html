@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>幸運扭蛋抽獎</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0b1026; }
+  body { font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Heiti TC", sans-serif; color: #fff; user-select: none; }
+  button { font-family: inherit; cursor: pointer; border: 0; }
+  input, textarea { font-family: inherit; user-select: text; }
+  .hidden { display: none !important; }
+
+  /* ---------- 16:9 stage scaled to fit ---------- */
+  #stage { position: absolute; left: 50%; top: 50%; width: 1600px; height: 900px; transform-origin: 0 0; overflow: hidden;
+    --tint: #3a86ff;
+    background:
+      radial-gradient(circle at 30% 45%, color-mix(in srgb, var(--tint) 35%, transparent) 0, transparent 45%),
+      radial-gradient(circle at 80% 20%, #ffffff10 0, transparent 30%),
+      linear-gradient(160deg, #141a3d 0%, #0b1026 60%, #090c1c 100%);
+  }
+  #stage::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+    background-image: radial-gradient(#ffffff22 1.5px, transparent 1.6px); background-size: 46px 46px; }
+
+  /* ---------- top bar ---------- */
+  #topbar { position: absolute; left: 0; right: 0; top: 0; height: 80px; display: flex; align-items: center; padding: 0 40px; z-index: 5; }
+  #evTitle { font-size: 34px; font-weight: 800; letter-spacing: 3px; text-shadow: 0 3px 0 #0006; }
+  #evTitle::before { content: "★ "; color: #ffd166; }
+  #tools { margin-left: auto; display: flex; gap: 10px; }
+  #tools button { background: #ffffff14; color: #fff; font-size: 17px; padding: 8px 16px; border-radius: 999px; border: 1px solid #ffffff22; }
+  #tools button:hover { background: #ffffff2a; }
+
+  /* ---------- machine ---------- */
+  #machine { position: absolute; left: 130px; top: 105px; width: 480px; height: 760px; }
+  #globeCap { position: absolute; left: 165px; top: -18px; width: 150px; height: 44px; border-radius: 22px 22px 8px 8px;
+    background: linear-gradient(#ff6b6b, #c92a2a); box-shadow: 0 4px 0 #8f1d1d; z-index: 2; }
+  #globe { position: absolute; left: 40px; top: 10px; width: 400px; height: 400px; border-radius: 50%; overflow: hidden;
+    background: radial-gradient(circle at 50% 55%, #ffffff18 0, #ffffff08 60%, #ffffff20 100%);
+    border: 10px solid #ffffff55; box-shadow: inset 0 0 40px #ffffff30, 0 10px 30px #0008; z-index: 1; }
+  #globe::after { content: ""; position: absolute; left: 60px; top: 40px; width: 110px; height: 60px; border-radius: 50%;
+    background: #ffffff40; transform: rotate(-30deg); filter: blur(4px); }
+  #body { position: absolute; left: 0; top: 345px; width: 480px; height: 335px; border-radius: 40px 40px 30px 30px;
+    background: linear-gradient(90deg, #c92a2a 0%, #ff5c5c 35%, #e03131 70%, #a61e1e 100%);
+    box-shadow: inset 0 8px 0 #ff8787, inset 0 -10px 0 #8f1d1d, 0 20px 40px #0009; z-index: 2; }
+  #plate { position: absolute; left: 50%; top: 26px; transform: translateX(-50%); padding: 6px 30px; border-radius: 14px;
+    background: #7a1515; color: #ffe066; font-size: 30px; font-weight: 900; letter-spacing: 8px; white-space: nowrap; box-shadow: inset 0 3px 6px #0006; }
+  #knob { position: absolute; left: 205px; top: 100px; width: 140px; height: 140px; border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #fff, #dfe3ea 60%, #aab2bf); box-shadow: 0 6px 0 #7d8592, 0 10px 18px #0007; }
+  #knob::after { content: ""; position: absolute; left: 14px; right: 14px; top: 56px; height: 28px; border-radius: 14px;
+    background: linear-gradient(#ffd43b, #f08c00); box-shadow: 0 3px 0 #a35f00; }
+  #coinSlot { position: absolute; left: 392px; top: 110px; width: 32px; height: 82px; border-radius: 10px; background: #ffd43b; padding: 8px 11px; box-shadow: 0 4px 0 #a35f00; }
+  #coinSlot::after { content: ""; display: block; width: 10px; height: 100%; border-radius: 5px; background: #1b1b1b; }
+  #coinLabel { position: absolute; left: 380px; top: 200px; width: 56px; text-align: center; font-size: 18px; font-weight: 700; color: #ffe066; }
+  #coinSlot.glow { box-shadow: 0 0 24px 8px #ffd43b, 0 4px 0 #a35f00; }
+  #coin { position: absolute; left: 380px; top: -20px; width: 56px; height: 56px; border-radius: 50%; opacity: 0; z-index: 3;
+    background: radial-gradient(circle at 40% 35%, #fff3bf, #fcc419 45%, #e67700); border: 4px solid #f59f00;
+    color: #a35f00; font-weight: 900; font-size: 26px; display: grid; place-items: center; }
+  #chute { position: absolute; left: 38px; top: 190px; width: 150px; height: 112px; border-radius: 22px; background: #2b0a0a;
+    box-shadow: inset 0 10px 20px #000, 0 3px 0 #ff8787; overflow: hidden; }
+  #chute::before { content: "出口"; position: absolute; left: 0; right: 0; top: -2px; text-align: center; font-size: 14px; color: #ffffff40; }
+  #outCap { position: absolute; left: 39px; top: 22px; opacity: 0; }
+  #outBadge { position: absolute; right: 6px; top: 6px; background: #ffd43b; color: #7a1515; font-weight: 900; border-radius: 10px; padding: 0 8px; font-size: 18px; }
+  #legs { position: absolute; left: 30px; top: 672px; width: 420px; height: 52px; border-radius: 0 0 26px 26px;
+    background: linear-gradient(#3b1111, #1f0808); box-shadow: 0 14px 30px #000a; }
+
+  /* ---------- capsules ---------- */
+  .cap { position: absolute; width: var(--s, 70px); height: var(--s, 70px); border-radius: 50%; overflow: hidden;
+    box-shadow: inset -5px -7px 12px #0004, 0 3px 6px #0005; }
+  .cap::before { content: ""; position: absolute; inset: 0 0 50% 0; background: radial-gradient(circle at 32% 38%, #ffffffb0 0 10%, transparent 30%), var(--c); border-bottom: 3px solid color-mix(in srgb, var(--c) 70%, #000); }
+  .cap::after { content: ""; position: absolute; inset: 50% 0 0 0; background: linear-gradient(#fffffff0, #dfe6ee); }
+
+  /* ---------- right panel ---------- */
+  #panel { position: absolute; left: 720px; top: 120px; width: 780px; height: 720px; }
+  .p-round { display: inline-block; font-size: 26px; font-weight: 800; padding: 6px 22px; border-radius: 999px; background: var(--tint); box-shadow: 0 4px 0 #0005; }
+  .p-title { font-size: 76px; font-weight: 900; margin-top: 14px; letter-spacing: 4px; text-shadow: 0 5px 0 #0007; }
+  .p-sub { font-size: 30px; color: #ffe066; margin-top: 6px; font-weight: 700; min-height: 42px; }
+  .p-progress { display: flex; align-items: center; gap: 18px; margin-top: 22px; font-size: 24px; }
+  .bar { flex: 1; height: 18px; border-radius: 9px; background: #ffffff1c; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffd43b, #ff922b); border-radius: 9px; transition: width .6s; }
+  #btnDraw { margin-top: 30px; width: 420px; height: 110px; border-radius: 60px; font-size: 44px; font-weight: 900; letter-spacing: 6px; color: #7a1515;
+    background: linear-gradient(#ffe066, #fcc419 55%, #f59f00); box-shadow: 0 9px 0 #a35f00, 0 16px 30px #0008; transition: transform .1s; }
+  #btnDraw:active { transform: translateY(5px); box-shadow: 0 4px 0 #a35f00; }
+  #btnDraw:disabled { filter: grayscale(.7) brightness(.8); cursor: default; }
+  #btnDraw.pulse { animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(1.04); box-shadow: 0 9px 0 #a35f00, 0 0 40px #ffd43b99; } }
+  .p-hint { font-size: 19px; color: #ffffff80; margin-top: 16px; margin-left: 8px; }
+  .p-list-title { font-size: 22px; margin-top: 30px; color: #ffffffb0; font-weight: 700; }
+  .p-list { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; max-height: 210px; overflow: hidden; align-content: flex-start; }
+  .chip { background: #ffffff18; border: 1px solid #ffffff2a; padding: 6px 14px; border-radius: 12px; font-size: 20px; }
+  .chip b { color: #ffe066; font-weight: 700; margin-right: 6px; font-size: 16px; }
+  .p3c { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin-top: 12px; font-size: 20px; }
+  .p3c div { background: #ffffff12; padding: 6px 12px; border-radius: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .p3c div.done { opacity: .45; text-decoration: line-through; }
+
+  /* ---------- overlays ---------- */
+  .overlay { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: #050816d0; backdrop-filter: blur(3px); transition: background .8s; }
+  .overlay.dark { background: #000000f0; }
+
+  #reveal .rv-round { font-size: 30px; font-weight: 800; color: #ffffffcc; letter-spacing: 3px; }
+  #reveal .rv-prize { font-size: 64px; font-weight: 900; color: #ffe066; text-shadow: 0 5px 0 #0008; margin-top: 4px; text-align: center; max-width: 1400px; }
+  #reveal.r4 .rv-prize { font-size: 76px; color: #e9f2ff; text-shadow: 0 0 30px #9ec5ff, 0 5px 0 #0008; }
+  #reveal.r5 .rv-prize { font-size: 80px; text-shadow: 0 0 40px #ffb703, 0 5px 0 #0008; }
+  .rv-row { display: flex; gap: 20px; margin-top: 26px; align-items: center; justify-content: center; }
+  .rv-hint { margin-top: 18px; font-size: 26px; color: #ffffffb0; height: 36px; animation: blink 1.2s infinite; }
+  @keyframes blink { 50% { opacity: .35; } }
+  .rv-actions { margin-top: 10px; display: flex; gap: 20px; height: 84px; }
+  .rv-actions button { font-size: 32px; font-weight: 900; padding: 0 46px; height: 76px; border-radius: 40px; color: #7a1515;
+    background: linear-gradient(#ffe066, #f59f00); box-shadow: 0 7px 0 #a35f00; }
+
+  .item { position: relative; display: grid; place-items: center; }
+  .single .item { width: 680px; height: 450px; }
+  .multi .item { width: 272px; height: 330px; }
+  .rays { position: absolute; left: 50%; top: 50%; width: 1100px; height: 1100px; margin: -550px 0 0 -550px; border-radius: 50%; opacity: 0; pointer-events: none;
+    background: repeating-conic-gradient(from 0deg, var(--rc, #ffffff30) 0 7deg, transparent 7deg 18deg);
+    -webkit-mask: radial-gradient(circle, #000 0, #000 20%, transparent 65%); mask: radial-gradient(circle, #000 0, #000 20%, transparent 65%);
+    animation: spin 14s linear infinite; }
+  .multi .rays { width: 520px; height: 520px; margin: -260px 0 0 -260px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .bigcap { position: relative; width: var(--s); height: var(--s); cursor: pointer; }
+  .single .bigcap { --s: 300px; }
+  .multi .bigcap { --s: 190px; }
+  .bigcap.wait { animation: bob 1.4s ease-in-out infinite; }
+  @keyframes bob { 0%,100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-14px) rotate(3deg); } }
+  .bigcap.glow { filter: drop-shadow(0 0 26px var(--c)) drop-shadow(0 0 50px var(--c)); }
+  .half { position: absolute; left: 0; width: 100%; height: 50%; }
+  .half.top { top: 0; border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: radial-gradient(circle at 32% 45%, #ffffffc0 0 9%, transparent 28%), radial-gradient(circle at 50% 120%, color-mix(in srgb, var(--c) 70%, #000) 0, var(--c) 70%);
+    border-bottom: 8px solid color-mix(in srgb, var(--c) 65%, #000); box-shadow: inset -10px 10px 24px #ffffff30; }
+  .half.bot { bottom: 0; border-radius: 0 0 50% 50% / 0 0 100% 100%; background: linear-gradient(#ffffff, #d6dde6); box-shadow: inset -12px -16px 26px #0003; }
+  .bigcap .q { position: absolute; left: 0; right: 0; top: 18%; text-align: center; font-size: calc(var(--s) * .22); font-weight: 900; color: #ffffffd0; text-shadow: 0 3px 0 #0004; }
+
+  .card { position: absolute; left: 50%; top: 50%; opacity: 0; transform: translate(-50%, -50%) scale(.2); text-align: center;
+    background: linear-gradient(#fffdf5, #fff1cc); color: #3b1a00; border-radius: 28px; box-shadow: 0 0 0 6px var(--c), 0 20px 50px #000a; overflow: hidden; }
+  .single .card { width: 660px; padding: 34px 30px 28px; }
+  .multi .card { width: 256px; padding: 20px 12px 16px; }
+  .c-prize { display: inline-block; background: var(--c); color: #fff; font-weight: 900; border-radius: 999px; text-shadow: 0 2px 0 #0004; }
+  .single .c-prize { font-size: 32px; padding: 6px 28px; }
+  .multi .c-prize { font-size: 20px; padding: 4px 14px; }
+  .r4 .single .c-prize, .single.r4 .c-prize { font-size: 40px; }
+  .c-name { font-weight: 900; color: #c92a2a; letter-spacing: 4px; line-height: 1.2; word-break: break-all; }
+  .single .c-name { font-size: 118px; margin-top: 16px; }
+  .multi .c-name { font-size: 50px; margin-top: 12px; letter-spacing: 2px; }
+  .c-dept { color: #7a5a3a; font-weight: 700; min-height: 1em; }
+  .single .c-dept { font-size: 32px; margin-top: 6px; }
+  .multi .c-dept { font-size: 20px; margin-top: 4px; }
+  .c-tag { position: absolute; right: 14px; top: 14px; background: #e03131; color: #fff; font-weight: 800; border-radius: 8px; padding: 2px 10px; font-size: 18px; }
+  .c-redraw { margin-top: 16px; background: #00000012; color: #7a5a3a; border-radius: 999px; font-weight: 700; border: 1px dashed #7a5a3a80; }
+  .single .c-redraw { font-size: 20px; padding: 8px 22px; }
+  .multi .c-redraw { font-size: 15px; padding: 5px 12px; }
+  .c-redraw:hover { background: #00000022; }
+
+  /* intro / finale */
+  #intro .i-round, #finale .i-round { font-size: 40px; font-weight: 800; letter-spacing: 8px; color: #ffffffcc; }
+  #intro .i-title, #finale .i-title { font-size: 128px; font-weight: 900; letter-spacing: 10px; margin-top: 10px; text-shadow: 0 8px 0 #0008, 0 0 50px var(--tint); }
+  #intro .i-sub { font-size: 40px; color: #ffe066; font-weight: 800; margin-top: 18px; }
+  #intro .i-cap { position: relative; width: 150px; height: 150px; margin-top: 36px; animation: bob 1.4s ease-in-out infinite; }
+  #intro .i-hint, #finale .i-hint { font-size: 26px; margin-top: 40px; color: #ffffffa0; animation: blink 1.2s infinite; }
+  #finale button { margin-top: 40px; font-size: 32px; font-weight: 900; padding: 18px 50px; border-radius: 40px; color: #7a1515; background: linear-gradient(#ffe066, #f59f00); box-shadow: 0 7px 0 #a35f00; }
+
+  /* results */
+  #results { z-index: 40; justify-content: flex-start; padding: 40px 60px; background: #070b1ef5; }
+  #results h2 { font-size: 40px; align-self: flex-start; display: flex; width: 100%; align-items: center; gap: 16px; }
+  #results h2 span { margin-left: auto; display: flex; gap: 12px; }
+  #results h2 button, #setup .btn { font-size: 20px; font-weight: 800; padding: 10px 24px; border-radius: 12px; background: #ffffff1e; color: #fff; border: 1px solid #ffffff30; }
+  #results h2 button.primary, #setup .btn.primary { background: linear-gradient(#ffe066, #f59f00); color: #7a1515; border: 0; }
+  #resBody { margin-top: 20px; width: 100%; overflow: auto; flex: 1; user-select: text; }
+  #resBody table { width: 100%; border-collapse: collapse; font-size: 20px; }
+  #resBody th, #resBody td { padding: 8px 12px; border-bottom: 1px solid #ffffff18; text-align: left; }
+  #resBody th { position: sticky; top: 0; background: #141a3d; color: #ffe066; }
+  #resBody h3 { margin: 20px 0 8px; font-size: 24px; color: #ff8787; }
+
+  /* setup */
+  #setup { position: absolute; inset: 0; z-index: 50; padding: 36px 50px; background: linear-gradient(160deg, #141a3d, #0b1026); display: grid; grid-template-columns: 1fr 1fr; gap: 36px; }
+  #setup h1 { grid-column: 1 / 3; font-size: 40px; display: flex; align-items: center; gap: 18px; }
+  #setup h1 small { font-size: 18px; color: #ffffff80; font-weight: 400; }
+  #setup label.l { display: block; font-size: 20px; font-weight: 800; color: #ffe066; margin: 10px 0 6px; }
+  #setup input[type=text] { width: 100%; font-size: 19px; padding: 6px 12px; border-radius: 10px; border: 1px solid #ffffff30; background: #ffffff10; color: #fff; }
+  #setup textarea { width: 100%; height: 470px; font-size: 18px; line-height: 1.5; padding: 12px; border-radius: 12px; border: 1px solid #ffffff30; background: #ffffff10; color: #fff; resize: none; }
+  #setup .row { display: flex; gap: 10px; margin-top: 10px; align-items: center; flex-wrap: wrap; }
+  #setup .note { font-size: 16px; color: #ffffff90; }
+  #peopleCount { font-size: 18px; color: #8ce99a; margin-left: auto; }
+  #p3cInputs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+  #setup .opt { display: flex; align-items: center; gap: 10px; font-size: 20px; margin-top: 8px; }
+  #setup .opt input { width: 22px; height: 22px; }
+  #overview { width: 100%; border-collapse: collapse; font-size: 17px; margin-top: 4px; }
+  #overview td, #overview th { padding: 3px 10px; border-bottom: 1px solid #ffffff18; text-align: left; }
+  #overview th { color: #ffe066; }
+  #setupActions { margin-top: 14px; display: flex; gap: 12px; }
+  #setupActions .btn.primary { font-size: 26px; padding: 14px 40px; }
+  #setupMsg { margin-top: 10px; font-size: 18px; color: #ffa8a8; min-height: 26px; }
+
+  #fx { position: absolute; inset: 0; z-index: 30; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="topbar">
+    <div id="evTitle">尾牙抽獎</div>
+    <div id="tools">
+      <button id="tSound">🔊 音效</button>
+      <button id="tList">📋 得獎名單</button>
+      <button id="tSetup">⚙ 設定</button>
+      <button id="tFull">⛶ 全螢幕</button>
+    </div>
+  </div>
+
+  <div id="machine">
+    <div id="globeCap"></div>
+    <div id="globe"></div>
+    <div id="coin">$</div>
+    <div id="body">
+      <div id="plate">幸運扭蛋</div>
+      <div id="coinSlot"></div>
+      <div id="coinLabel">投幣</div>
+      <div id="knob"></div>
+      <div id="chute"><div id="outCap" class="cap" style="--s:72px"></div><div id="outBadge" class="hidden"></div></div>
+    </div>
+    <div id="legs"></div>
+  </div>
+
+  <div id="panel">
+    <div class="p-round" id="pRound">第一輪</div>
+    <div class="p-title" id="pTitle">王品商品卡</div>
+    <div class="p-sub" id="pSub"></div>
+    <div class="p-progress"><div class="bar"><i id="pBar"></i></div><span id="pCount"></span></div>
+    <button id="btnDraw" class="pulse">投幣抽獎</button>
+    <div class="p-hint" id="pHint">按空白鍵也可以抽獎</div>
+    <div class="p-list-title" id="pListTitle">本輪得獎</div>
+    <div class="p-list" id="pList"></div>
+  </div>
+
+  <div id="reveal" class="overlay hidden">
+    <div class="rv-round" id="rvRound"></div>
+    <div class="rv-prize" id="rvPrize"></div>
+    <div class="rv-row" id="rvRow"></div>
+    <div class="rv-hint" id="rvHint"></div>
+    <div class="rv-actions"><button id="btnNext" class="hidden">下一顆 ▶</button></div>
+  </div>
+
+  <div id="intro" class="overlay hidden">
+    <div class="i-round" id="iRound"></div>
+    <div class="i-title" id="iTitle"></div>
+    <div class="i-sub" id="iSub"></div>
+    <div class="i-cap"><div class="cap" id="iCap" style="--s:150px"></div></div>
+    <div class="i-hint">點擊或按空白鍵開始本輪</div>
+  </div>
+
+  <div id="finale" class="overlay hidden">
+    <div class="i-round">所有獎項已全部抽出</div>
+    <div class="i-title">恭喜所有得獎者！</div>
+    <button id="btnFinaleList">查看得獎名單</button>
+  </div>
+
+  <div id="results" class="overlay hidden">
+    <h2>得獎名單 <span><button id="btnExport" class="primary">匯出 CSV</button><button id="btnResClose">關閉</button></span></h2>
+    <div id="resBody"></div>
+  </div>
+
+  <div id="setup">
+    <h1>⚙ 抽獎設定 <small>設定會自動儲存在這台電腦的瀏覽器裡</small></h1>
+    <div>
+      <label class="l">活動標題</label>
+      <input type="text" id="sTitle">
+      <label class="l">參加名單（一行一人）</label>
+      <textarea id="sPeople" spellcheck="false" placeholder="格式：&#10;姓名&#10;姓名,部門&#10;工號,姓名,部門&#10;&#10;例如：&#10;王小明,業務部&#10;A001,陳美玲,財務部"></textarea>
+      <div class="row">
+        <button class="btn" id="sImport">匯入 CSV</button>
+        <button class="btn" id="sDemo">產生 100 人測試名單</button>
+        <input type="file" id="sFile" accept=".csv,.txt,text/csv" class="hidden">
+        <span id="peopleCount"></span>
+      </div>
+      <div class="note" style="margin-top:8px">第一行若含「姓名」會被當成標題略過。名單不用排序，抽獎時會用瀏覽器的密碼學亂數隨機抽出。</div>
+    </div>
+    <div>
+      <label class="l">第四輪 3C 精選好禮品項（依抽出順序）</label>
+      <div id="p3cInputs"></div>
+      <label class="l">選項</label>
+      <div class="row" style="margin-top:0;gap:28px"><label class="opt"><input type="checkbox" id="sBatch"> 第一、三輪一次掉 5 顆（加快速度）</label>
+      <label class="opt"><input type="checkbox" id="sSound"> 開啟音效</label></div>
+      <label class="l">獎項總覽</label>
+      <table id="overview"></table>
+      <div id="setupActions">
+        <button class="btn primary" id="sStart">開始抽獎</button>
+        <button class="btn" id="sReset">清除抽獎結果</button>
+      </div>
+      <div id="setupMsg"></div>
+    </div>
+  </div>
+
+  <canvas id="fx" width="1600" height="900"></canvas>
+</div>
+
+<!-- ===================== core logic (no DOM; tested with node) ===================== -->
+<script id="core">
+const Core = (() => {
+  const ROUNDS = {
+    1: { label: "第一輪", title: "王品商品卡", color: "#3a86ff", sub: "500元 × 20、1,000元 × 20" },
+    2: { label: "第二輪", title: "福委加碼獎", color: "#2fb35a", sub: "2,000元 × 10" },
+    3: { label: "第三輪", title: "老闆加碼獎", color: "#9b5de5", sub: "2,000元 × 20" },
+    4: { label: "第四輪", title: "3C精選好禮", color: "#9fb3c8", sub: "各項 3C 及家電 × 10" },
+    5: { label: "第五輪", title: "老闆加碼大獎", color: "#f4b400", sub: "5,000元 × 2、10,000元 × 1" },
+  };
+  const DEFAULT_3C = Array.from({ length: 10 }, (_, i) => `3C 好禮 ${i + 1}`);
+
+  function buildSlots(prizes3c) {
+    const s = [];
+    const add = (round, group, prize, n) => { for (let i = 0; i < n; i++) s.push({ round, group, prize }); };
+    add(1, "r1-500", "500元", 20);
+    add(1, "r1-1000", "1,000元", 20);
+    add(2, "r2", "2,000元", 10);
+    add(3, "r3", "2,000元", 20);
+    const list = (prizes3c && prizes3c.length === 10 ? prizes3c : DEFAULT_3C);
+    list.forEach((p, i) => s.push({ round: 4, group: "r4-" + i, prize: (p || "").trim() || DEFAULT_3C[i] }));
+    add(5, "r5-5000", "5,000元", 2);
+    add(5, "r5-10000", "10,000元", 1);
+    s.forEach((x, i) => { x.idx = i; x.roundTitle = ROUNDS[x.round].title; });
+    return s;
+  }
+
+  function parsePeople(text) {
+    const people = [], dupes = [], seen = new Set();
+    const lines = String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/);
+    lines.forEach((raw, li) => {
+      const line = raw.trim();
+      if (!line) return;
+      const cols = line.split(/\s*[,\t，]\s*/).map(c => c.replace(/^"(.*)"$/, "$1").trim());
+      if (li === 0 && cols.some(c => c === "姓名" || c.toLowerCase() === "name")) return;
+      let empId = "", name = "", dept = "";
+      if (cols.length >= 3) [empId, name, dept] = cols;
+      else if (cols.length === 2) [name, dept] = cols;
+      else name = cols[0];
+      if (!name) return;
+      const key = [empId, name, dept].join("|");
+      if (seen.has(key)) { dupes.push(name); return; }
+      seen.add(key);
+      people.push({ key, empId, name, dept });
+    });
+    return { people, dupes };
+  }
+
+  function newState() {
+    return { v: 1, title: "2027 尾牙抽獎", peopleText: "", prizes3c: DEFAULT_3C.slice(), batch: false, sound: true,
+      started: false, results: {}, absent: [], pending: null, introShown: 0 };
+  }
+
+  const usedKeys = st => new Set([...Object.values(st.results).map(r => r.key), ...st.absent.map(a => a.key)]);
+  function pool(st, people) { const u = usedKeys(st); return people.filter(p => !u.has(p.key)); }
+  function cursor(st, slots) { let i = 0; while (i < slots.length && st.results[i]) i++; return i; }
+
+  function nextCount(st, slots) {
+    const i = cursor(st, slots);
+    if (i >= slots.length) return 0;
+    const g = slots[i];
+    if (!st.batch || (g.round !== 1 && g.round !== 3)) return 1;
+    let n = 0;
+    while (n < 5 && i + n < slots.length && slots[i + n].group === g.group) n++;
+    return n;
+  }
+
+  function rngInt(n) { // unbiased crypto random int in [0, n)
+    const max = Math.floor(0x100000000 / n) * n, buf = new Uint32Array(1);
+    let x; do { crypto.getRandomValues(buf); x = buf[0]; } while (x >= max);
+    return x % n;
+  }
+
+  function pick(list, rng) { return list[rng(list.length)]; }
+
+  function draw(st, slots, people, rng = rngInt, now = Date.now()) {
+    if (st.pending && st.pending.length) return st.pending;
+    let n = nextCount(st, slots);
+    if (!n) return null;
+    const avail = pool(st, people).slice();
+    if (!avail.length) return null;
+    n = Math.min(n, avail.length);
+    const start = cursor(st, slots), out = [];
+    for (let k = 0; k < n; k++) {
+      const j = rng(avail.length), p = avail.splice(j, 1)[0], s = slots[start + k];
+      st.results[start + k] = { ...p, round: s.round, roundTitle: s.roundTitle, prize: s.prize, time: now, redraw: false };
+      out.push(start + k);
+    }
+    st.pending = out;
+    return out;
+  }
+
+  function redraw(st, slotIdx, people, rng = rngInt, now = Date.now()) {
+    const r = st.results[slotIdx];
+    if (!r) return null;
+    const avail = pool(st, people).filter(p => p.key !== r.key);
+    if (!avail.length) return null;
+    st.absent.push({ key: r.key, empId: r.empId, name: r.name, dept: r.dept, round: r.round, roundTitle: r.roundTitle, prize: r.prize, time: now });
+    const p = pick(avail, rng);
+    st.results[slotIdx] = { ...p, round: r.round, roundTitle: r.roundTitle, prize: r.prize, time: now, redraw: true };
+    return st.results[slotIdx];
+  }
+
+  function confirm(st) { st.pending = null; }
+
+  function csv(st, slots) {
+    const q = v => { v = String(v ?? ""); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    const t = ms => { const d = new Date(ms), z = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
+    const rows = [["序號", "輪次", "獎項", "獎品", "姓名", "部門", "工號", "補抽", "時間"]];
+    slots.forEach((s, i) => { const r = st.results[i]; if (r) rows.push([i + 1, ROUNDS[r.round].label, r.roundTitle, r.prize, r.name, r.dept, r.empId, r.redraw ? "是" : "", t(r.time)]); });
+    if (st.absent.length) {
+      rows.push([]); rows.push(["未到現場（已取消資格）"]); rows.push(["", "輪次", "獎項", "獎品", "姓名", "部門", "工號", "", "時間"]);
+      st.absent.forEach(a => rows.push(["", ROUNDS[a.round].label, a.roundTitle, a.prize, a.name, a.dept, a.empId, "", t(a.time)]));
+    }
+    return rows.map(r => r.map(q).join(",")).join("\r\n");
+  }
+
+  return { ROUNDS, DEFAULT_3C, buildSlots, parsePeople, newState, pool, cursor, nextCount, draw, redraw, confirm, csv, rngInt };
+})();
+if (typeof module !== "undefined") module.exports = Core;
+</script>
+
+<!-- ===================== UI ===================== -->
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const SPEED = Math.max(1, Number(new URLSearchParams(location.search).get("speed")) || 1);
+  const T = ms => ms / SPEED;
+  const wait = ms => new Promise(r => setTimeout(r, T(ms)));
+  const KEY = "gashapon-draw-v1";
+  const R = Core.ROUNDS;
+
+  // ---------- state ----------
+  let state = Core.newState();
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) state = Object.assign(Core.newState(), s); } catch (e) {}
+  const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+  let people = Core.parsePeople(state.peopleText).people;
+  const slots = () => Core.buildSlots(state.prizes3c);
+  let phase = "setup";
+
+  // ---------- stage scaling ----------
+  const stage = $("#stage");
+  function fit() { const k = Math.min(innerWidth / 1600, innerHeight / 900); stage.style.transform = `scale(${k}) translate(-50%, -50%)`; }
+  addEventListener("resize", fit); fit();
+
+  // ---------- sound (synthesized, offline) ----------
+  const Sfx = (() => {
+    let ac;
+    const ctx = () => { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume(); return ac; };
+    const on = () => state.sound;
+    function tone(f, dur, type = "sine", vol = .2, when = 0, slide) {
+      if (!on()) return; const c = ctx(), t = c.currentTime + when, o = c.createOscillator(), g = c.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+      o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + .02);
+    }
+    function noise(dur, vol = .2, when = 0, freq = 2000) {
+      if (!on()) return; const c = ctx(), t = c.currentTime + when, b = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+      s.buffer = b; f.type = "bandpass"; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+      s.connect(f).connect(g).connect(c.destination); s.start(t);
+    }
+    return {
+      unlock: () => { if (on()) ctx(); },
+      coin: () => { tone(1975, .09, "square", .06); tone(2637, .35, "square", .06, .08); },
+      crank: d => { const n = Math.round(d / 120); for (let i = 0; i < n; i++) { noise(.04, .35, i * .12 / SPEED, 1800); tone(320, .04, "square", .03, i * .12 / SPEED); } },
+      drop: () => { tone(220, .3, "sine", .5, 0, 60); noise(.1, .3, 0, 400); tone(160, .2, "sine", .3, .22, 50); },
+      pop: () => { noise(.15, .5, 0, 3000); tone(880, .12, "triangle", .2, .03); tone(1320, .25, "triangle", .2, .1); },
+      fanfare: lvl => { const notes = [523, 659, 784, 1047, 1319, 1568]; const n = 3 + Math.min(lvl, 3);
+        for (let i = 0; i < n; i++) tone(notes[i], .25 + (i === n - 1 ? .6 : 0), "triangle", .16, i * .11);
+        if (lvl >= 4) for (let i = 0; i < 3; i++) tone(notes[n - 1 - i] / 2, 1.2, "sawtooth", .04, n * .11); },
+      drum: ms => { const n = Math.round(ms / 70); for (let i = 0; i < n; i++) noise(.06, .08 + .3 * i / n, i * ms / 1000 / n / SPEED, 180); },
+      boom: () => { noise(.5, .35, 0, 120); tone(90, .4, "sine", .3, 0, 40); },
+    };
+  })();
+
+  // ---------- particle effects ----------
+  const FX = (() => {
+    const cv = $("#fx"), g = cv.getContext("2d");
+    let parts = [], running = false;
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    function star(x, y, r) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * .45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); g.fill(); }
+    function loop() {
+      g.clearRect(0, 0, 1600, 900);
+      parts = parts.filter(p => p.life > 0);
+      for (const p of parts) {
+        p.vx *= p.drag; p.vy = p.vy * p.drag + p.grav; p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.life--;
+        g.save(); g.globalAlpha = Math.min(1, p.life / 40); g.translate(p.x, p.y); g.rotate(p.rot); g.fillStyle = p.color;
+        if (p.shape === "rect") { g.scale(1, Math.sin(p.life * .15)); g.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2); }
+        else if (p.shape === "star") star(0, 0, p.size);
+        else if (p.shape === "coin") { g.scale(Math.abs(Math.cos(p.rot * 2)) + .1, 1); g.beginPath(); g.arc(0, 0, p.size, 0, 7); g.fillStyle = "#fcc419"; g.fill(); g.lineWidth = 3; g.strokeStyle = "#e67700"; g.stroke(); g.fillStyle = "#fff3bf"; g.beginPath(); g.arc(-p.size * .3, -p.size * .3, p.size * .25, 0, 7); g.fill(); }
+        else { g.beginPath(); g.arc(0, 0, p.size, 0, 7); g.fill(); }
+        g.restore();
+      }
+      if (parts.length) requestAnimationFrame(loop); else running = false;
+    }
+    function add(p) { parts.push(Object.assign({ drag: .99, grav: .12, rot: rnd(0, 6), vr: rnd(-.2, .2), life: 200, size: 8 }, p)); if (!running) { running = true; requestAnimationFrame(loop); } }
+    return {
+      confetti(n, colors) { for (let i = 0; i < n; i++) add({ shape: "rect", x: rnd(0, 1600), y: rnd(-300, -10), vx: rnd(-2, 2), vy: rnd(2, 6), grav: .04, size: rnd(10, 18), color: colors[i % colors.length], life: rnd(220, 340) }); },
+      burst(x, y, n, colors, shape = "circle", power = 12) { for (let i = 0; i < n; i++) { const a = rnd(0, 7), v = rnd(power * .3, power); add({ shape, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: .95, grav: shape === "circle" ? .08 : .18, size: shape === "star" ? rnd(8, 16) : rnd(3, 6), color: colors[i % colors.length], life: rnd(60, 110) }); } },
+      coins(x, y, n) { for (let i = 0; i < n; i++) add({ shape: "coin", x: x + rnd(-40, 40), y, vx: rnd(-9, 9), vy: rnd(-22, -10), grav: .5, drag: .995, size: rnd(14, 22), vr: rnd(-.15, .15), life: rnd(110, 160) }); },
+      fireworks(ms) {
+        const cols = [["#ffd43b", "#fff3bf", "#ff922b"], ["#ff6b6b", "#ffc9c9", "#ffd43b"], ["#74c0fc", "#e7f5ff", "#b197fc"], ["#8ce99a", "#fff", "#ffd43b"]];
+        const n = Math.round(ms / 320);
+        for (let i = 0; i < n; i++) setTimeout(() => { FX.burst(rnd(150, 1450), rnd(100, 500), 70, cols[i % cols.length], "circle", rnd(9, 14)); Sfx.boom(); }, T(i * 320));
+      },
+    };
+  })();
+
+  // ---------- capsule helpers ----------
+  const shade = (hex, amt) => { const n = parseInt(hex.slice(1), 16), c = v => Math.max(0, Math.min(255, v + amt)); return "#" + [n >> 16, (n >> 8) & 255, n & 255].map(v => c(v).toString(16).padStart(2, "0")).join(""); };
+  function capColors(round) { const c = R[round].color; return [c, shade(c, 40), shade(c, -30), c, "#ff6b6b", "#ffd43b"]; }
+
+  function renderGlobe(round) {
+    const gl = $("#globe"); gl.innerHTML = "";
+    const cols = capColors(round), rows = [[322, 5], [262, 6], [202, 6], [146, 5], [96, 3]];
+    let k = 0;
+    rows.forEach(([y, n], ri) => {
+      const half = Math.sqrt(Math.max(0, 190 * 190 - (y + 35 - 190) ** 2)) - 40, w = (2 * half) / Math.max(1, n - 1);
+      for (let i = 0; i < n; i++) {
+        const el = document.createElement("div"); el.className = "cap";
+        const x = 190 - half + i * w - 35 + (ri % 2 ? 12 : -8) + ((k * 37) % 13 - 6);
+        el.style.cssText = `--s:70px;--c:${cols[k % cols.length]};left:${x}px;top:${y - 8 + (k * 53) % 15}px;transform:rotate(${(k * 67) % 360}deg)`;
+        gl.appendChild(el); k++;
+      }
+    });
+  }
+
+  function setTint(round) { stage.style.setProperty("--tint", R[round].color); }
+
+  // ---------- panel ----------
+  function renderPanel() {
+    const S = slots(), cur = Core.cursor(state, S), done = cur >= S.length;
+    const round = done ? 5 : S[cur].round, inRound = S.filter(s => s.round === round), got = inRound.filter(s => state.results[s.idx]).length;
+    setTint(round);
+    $("#evTitle").textContent = state.title || "尾牙抽獎";
+    $("#pRound").textContent = R[round].label;
+    $("#pTitle").textContent = R[round].title;
+    $("#pBar").style.width = (got / inRound.length * 100) + "%";
+    $("#pCount").textContent = `已抽 ${got} / ${inRound.length}`;
+    const btn = $("#btnDraw");
+    if (done) {
+      $("#pSub").textContent = "全部獎項已抽完 🎉";
+      btn.textContent = "查看得獎名單"; btn.disabled = false; btn.classList.remove("pulse"); $("#pHint").textContent = "";
+    } else {
+      const g = S[cur], left = S.filter(s => s.group === g.group && !state.results[s.idx]).length;
+      $("#pSub").textContent = round === 4 ? `下一份：${g.prize}` : `本組獎品：${g.prize}（剩 ${left} 份）`;
+      const n = Core.nextCount(state, S);
+      btn.textContent = n > 1 ? `投幣抽 ${n} 顆` : "投幣抽獎";
+      btn.disabled = phase !== "idle"; btn.classList.toggle("pulse", phase === "idle");
+      $("#pHint").textContent = "按空白鍵也可以抽獎";
+    }
+    const list = $("#pList"); list.innerHTML = "";
+    if (round === 4) {
+      $("#pListTitle").textContent = "3C 好禮清單";
+      list.className = "p3c";
+      inRound.forEach(s => { const d = document.createElement("div"), r = state.results[s.idx]; d.textContent = r && !(state.pending || []).includes(s.idx) ? `${s.prize}｜${r.name}` : s.prize; if (r && !(state.pending || []).includes(s.idx)) d.className = "done"; list.appendChild(d); });
+    } else {
+      $("#pListTitle").textContent = "本輪得獎";
+      list.className = "p-list";
+      inRound.filter(s => state.results[s.idx] && !(state.pending || []).includes(s.idx)).reverse().slice(0, 18)
+        .forEach(s => { const c = document.createElement("span"), b = document.createElement("b"); c.className = "chip"; b.textContent = s.prize; c.append(b, state.results[s.idx].name); list.appendChild(c); });
+    }
+    renderGlobe(round);
+  }
+
+  // ---------- flow ----------
+  function maybeIntro() {
+    const S = slots(), cur = Core.cursor(state, S);
+    if (cur >= S.length) { phase = "idle"; renderPanel(); return; }
+    const r = S[cur].round;
+    if ((state.introShown || 0) < r) showIntro(r); else { phase = "idle"; renderPanel(); }
+  }
+
+  function showIntro(r) {
+    phase = "intro"; renderPanel();
+    $("#iRound").textContent = R[r].label; $("#iTitle").textContent = R[r].title; $("#iSub").textContent = R[r].sub;
+    $("#iCap").style.setProperty("--c", R[r].color);
+    $("#intro").classList.remove("hidden");
+    FX.confetti(60 + r * 20, capColors(r)); Sfx.fanfare(1);
+  }
+  function closeIntro() {
+    const S = slots(); state.introShown = S[Core.cursor(state, S)].round; save();
+    $("#intro").classList.add("hidden"); phase = "idle"; renderPanel();
+  }
+
+  async function startDraw() {
+    if (phase !== "idle") return;
+    const S = slots();
+    if (Core.cursor(state, S) >= S.length) { showResults(); return; }
+    Sfx.unlock();
+    const picked = Core.draw(state, S, people);
+    if (!picked) { alert("名單裡已經沒有可以抽的人了！請到「設定」增加名單。"); return; }
+    save(); // result is fixed before the animation (refresh cannot re-roll)
+    phase = "animating"; renderPanel();
+    await animMachine(picked.length, S[picked[0]].round);
+    showReveal(picked, true);
+  }
+
+  async function animMachine(n, round) {
+    const coin = $("#coin"), slot = $("#coinSlot"), knob = $("#knob"), out = $("#outCap");
+    // 1. coin
+    slot.classList.add("glow");
+    await coin.animate([{ opacity: 0, transform: "translateY(-60px) rotateY(0)" }, { opacity: 1, transform: "translateY(60px) rotateY(360deg)", offset: .5 }, { opacity: 1, transform: "translateY(470px) rotateY(720deg) scaleX(.3)", offset: .92 }, { opacity: 0, transform: "translateY(480px) scaleX(.1)" }], { duration: T(900), easing: "ease-in" }).finished;
+    Sfx.coin(); slot.classList.remove("glow");
+    await wait(150);
+    // 2. crank + shake capsules
+    const d = 1700;
+    Sfx.crank(d);
+    const caps = [...$("#globe").children];
+    caps.forEach((c, i) => { const base = c.style.transform; c.animate([{ transform: base }, { transform: `${base} translate(${(i % 5 - 2) * 8}px, -${20 + (i * 7) % 30}px) rotate(40deg)` }, { transform: base }], { duration: T(340), iterations: Math.round(d / 340), delay: T((i * 23) % 120) }); });
+    await knob.animate([{ transform: "rotate(0)" }, { transform: "rotate(720deg)" }], { duration: T(d), easing: "cubic-bezier(.45,0,.55,1)" }).finished;
+    // 3. drop
+    out.style.setProperty("--c", R[round].color);
+    $("#outBadge").textContent = "×" + n; $("#outBadge").classList.toggle("hidden", n < 2);
+    Sfx.drop();
+    await out.animate([{ opacity: 1, transform: "translateY(-90px) rotate(0)" }, { opacity: 1, transform: "translateY(0) rotate(160deg)", offset: .55 }, { opacity: 1, transform: "translateY(-18px) rotate(200deg)", offset: .75 }, { opacity: 1, transform: "translateY(0) rotate(230deg)" }], { duration: T(700), easing: "ease-in", fill: "forwards" }).finished;
+    await wait(450);
+  }
+
+  function fillCard(card, r, round) {
+    card.querySelector(".c-prize").textContent = round === 4 ? r.prize : `${r.roundTitle} ${r.prize}`;
+    card.querySelector(".c-name").textContent = r.name;
+    card.querySelector(".c-dept").textContent = r.dept || "";
+    card.querySelector(".c-tag").classList.toggle("hidden", !r.redraw);
+  }
+
+  function showReveal(idxs, fromMachine) {
+    const S = slots(), first = S[idxs[0]], round = first.round, rv = $("#reveal"), row = $("#rvRow");
+    rv.className = "overlay r" + round; row.innerHTML = "";
+    row.className = "rv-row " + (idxs.length > 1 ? "multi" : "single");
+    $("#rvRound").textContent = `${R[round].label}・${R[round].title}`;
+    $("#rvPrize").textContent = idxs.length > 1 ? `${first.prize} × ${idxs.length}` : (round === 4 ? `本顆獎品：${first.prize}` : first.prize);
+    const c = R[round].color;
+    idxs.forEach(i => {
+      const it = document.createElement("div"); it.className = "item"; it.dataset.idx = i; it.style.setProperty("--c", c);
+      it.innerHTML = `<div class="rays"></div><div class="bigcap wait ${round >= 4 ? "glow" : ""}"><div class="half top"><div class="q">?</div></div><div class="half bot"></div></div>
+        <div class="card"><div class="c-tag hidden">補抽</div><div class="c-prize"></div><div class="c-name"></div><div class="c-dept"></div><button class="c-redraw">不在現場・補抽</button></div>`;
+      it.querySelector(".rays").style.setProperty("--rc", round === 4 ? "#cfe3ff55" : round === 5 ? "#ffd43b55" : "#ffffff30");
+      fillCard(it.querySelector(".card"), state.results[i], round);
+      it.querySelector(".c-redraw").addEventListener("click", e => { e.stopPropagation(); doRedraw(it, i, round); });
+      it.querySelector(".bigcap").addEventListener("click", () => { if (phase === "capsule") openAll(); });
+      row.appendChild(it);
+    });
+    $("#btnNext").classList.add("hidden");
+    $("#rvHint").textContent = idxs.length > 1 ? "點擊扭蛋一起打開！（空白鍵）" : "點擊扭蛋打開！（空白鍵）";
+    rv.classList.remove("hidden");
+    $("#outCap").getAnimations().forEach(a => a.cancel()); $("#outBadge").classList.add("hidden");
+    [...row.children].forEach((it, k) => it.animate([{ opacity: 0, transform: fromMachine ? "translate(-520px, 300px) scale(.25)" : "scale(.5)" }, { opacity: 1, transform: "none" }], { duration: T(650), delay: T(k * 90), easing: "cubic-bezier(.2,1.4,.4,1)", fill: "backwards" }));
+    phase = "capsule";
+  }
+
+  async function openAll() {
+    if (phase !== "capsule") return;
+    phase = "opening"; $("#rvHint").textContent = "";
+    const S = slots(), items = [...$("#rvRow").children], round = S[+items[0].dataset.idx].round;
+    if (round === 5) {
+      const last = S[+items[0].dataset.idx].group === "r5-10000";
+      await suspense(items[0], last ? 3600 : 2400);
+      $("#rvHint").textContent = "";
+    }
+    for (let k = 0; k < items.length; k++) { openOne(items[k], round, k === items.length - 1); if (items.length > 1) await wait(260); }
+    await wait(900);
+    $("#reveal").classList.remove("dark");
+    const S2 = slots(), cur = Core.cursor(state, S2), pend = state.pending || [], lastIdx = pend[pend.length - 1];
+    const nextSlot = S2[lastIdx + 1];
+    $("#btnNext").textContent = !nextSlot ? "完成抽獎 ▶" : nextSlot.round !== round ? `本輪結束，前往下一輪 ▶` : (cur >= S2.length ? "完成 ▶" : items.length > 1 ? "下一批 ▶" : "下一顆 ▶");
+    $("#btnNext").classList.remove("hidden");
+    phase = "revealed";
+  }
+
+  async function suspense(item, ms) {
+    const cap = item.querySelector(".bigcap");
+    cap.classList.remove("wait");
+    $("#reveal").classList.add("dark");
+    $("#rvHint").textContent = "……";
+    Sfx.drum(ms);
+    const steps = Math.round(ms / 140), kf = [];
+    for (let i = 0; i <= steps; i++) { const a = (i % 2 ? 1 : -1) * (2 + 10 * i / steps), s = 1 + .12 * i / steps; kf.push({ transform: `rotate(${a}deg) scale(${s})`, filter: `drop-shadow(0 0 ${20 + 60 * i / steps}px #ffd43b)` }); }
+    await cap.animate(kf, { duration: T(ms), easing: "linear", fill: "forwards" }).finished;
+  }
+
+  function openOne(item, round, isLast) {
+    const cap = item.querySelector(".bigcap"), top = cap.querySelector(".top"), bot = cap.querySelector(".bot"), card = item.querySelector(".card"), rays = item.querySelector(".rays");
+    cap.classList.remove("wait");
+    const single = !item.parentElement.classList.contains("multi");
+    top.animate([{ transform: "none", opacity: 1 }, { transform: "translate(-60px,-320px) rotate(-40deg)", opacity: 0 }], { duration: T(700), easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" });
+    bot.animate([{ transform: "none", opacity: 1 }, { transform: "translate(60px,320px) rotate(30deg)", opacity: 0 }], { duration: T(700), easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" });
+    card.animate([{ opacity: 0, transform: "translate(-50%,-50%) scale(.2)" }, { opacity: 1, transform: "translate(-50%,-50%) scale(1)" }], { duration: T(650), delay: T(120), easing: "cubic-bezier(.2,1.5,.4,1)", fill: "forwards" });
+    rays.animate([{ opacity: 0 }, { opacity: round >= 3 ? 1 : .6 }], { duration: T(600), fill: "forwards" });
+    Sfx.pop();
+    // per-round effect
+    const box = item.getBoundingClientRect(), sb = stage.getBoundingClientRect(), k = sb.width / 1600;
+    const cx = (box.left + box.width / 2 - sb.left) / k, cy = (box.top + box.height / 2 - sb.top) / k;
+    const cols = capColors(round);
+    if (round === 1) { FX.burst(cx, cy, single ? 60 : 24, cols, "rect", 14); if (isLast) FX.confetti(single ? 80 : 120, cols); }
+    else if (round === 2) { FX.burst(cx, cy, single ? 50 : 20, ["#ffd43b", "#fff", "#8ce99a"], "star", 15); if (isLast) FX.confetti(140, cols); }
+    else if (round === 3) { FX.coins(cx, cy, single ? 45 : 18); if (isLast) FX.confetti(120, cols); }
+    else if (round === 4) { FX.burst(cx, cy, 80, ["#ffffff", "#cfe3ff", "#9ec5ff", "#ffd43b"], "star", 18); FX.confetti(160, ["#ffffff", "#cfe3ff", "#9fb3c8", "#ffd43b"]); }
+    else { FX.coins(cx, cy, 60); FX.fireworks(5200); FX.confetti(260, ["#ffd43b", "#ff6b6b", "#ffffff", "#ff922b"]); }
+    if (isLast) Sfx.fanfare(round);
+  }
+
+  async function doRedraw(item, idx, round) {
+    if (phase !== "revealed") return;
+    const r = state.results[idx];
+    if (!confirm(`確定「${r.name}」不在現場，取消資格並重新抽出這份獎品？`)) return;
+    const nr = Core.redraw(state, idx, people);
+    if (!nr) { alert("名單裡已經沒有可以補抽的人了！"); return; }
+    save();
+    phase = "opening";
+    const card = item.querySelector(".card");
+    await card.animate([{ transform: "translate(-50%,-50%) rotateY(0)" }, { transform: "translate(-50%,-50%) rotateY(90deg)" }], { duration: T(250), fill: "forwards" }).finished;
+    fillCard(card, nr, round);
+    Sfx.pop();
+    await card.animate([{ transform: "translate(-50%,-50%) rotateY(-90deg)" }, { transform: "translate(-50%,-50%) rotateY(0)" }], { duration: T(300), fill: "forwards" }).finished;
+    const box = item.getBoundingClientRect(), sb = stage.getBoundingClientRect(), k = sb.width / 1600;
+    FX.burst((box.left + box.width / 2 - sb.left) / k, (box.top + box.height / 2 - sb.top) / k, 40, capColors(round), "star", 12);
+    phase = "revealed";
+  }
+
+  function next() {
+    if (phase !== "revealed") return;
+    Core.confirm(state); save();
+    $("#reveal").classList.add("hidden");
+    const S = slots();
+    if (Core.cursor(state, S) >= S.length) { phase = "idle"; renderPanel(); showFinale(); return; }
+    maybeIntro();
+  }
+
+  function showFinale() {
+    phase = "finale"; $("#finale").classList.remove("hidden");
+    FX.fireworks(6000); FX.confetti(300, ["#ffd43b", "#ff6b6b", "#74c0fc", "#8ce99a", "#fff"]); Sfx.fanfare(5);
+  }
+
+  // ---------- results ----------
+  function showResults() {
+    const S = slots(), body = $("#resBody"); body.innerHTML = "";
+    const tbl = document.createElement("table");
+    tbl.innerHTML = "<thead><tr><th>#</th><th>輪次</th><th>獎項</th><th>獎品</th><th>姓名</th><th>部門</th><th>工號</th><th>備註</th></tr></thead>";
+    const tb = document.createElement("tbody");
+    S.forEach((s, i) => { const r = state.results[i]; if (!r) return; const tr = document.createElement("tr");
+      [i + 1, R[r.round].label, r.roundTitle, r.prize, r.name, r.dept, r.empId, r.redraw ? "補抽" : (state.pending || []).includes(i) ? "揭曉中" : ""].forEach(v => { const td = document.createElement("td"); td.textContent = v ?? ""; tr.appendChild(td); });
+      tb.appendChild(tr); });
+    tbl.appendChild(tb); body.appendChild(tbl);
+    if (!tb.children.length) body.insertAdjacentHTML("beforeend", "<p style='margin-top:20px;font-size:22px;color:#ffffff90'>尚未抽出任何獎項。</p>");
+    if (state.absent.length) {
+      const h = document.createElement("h3"); h.textContent = `未到現場（已取消資格）${state.absent.length} 人`; body.appendChild(h);
+      const t2 = document.createElement("table"); const b2 = document.createElement("tbody");
+      state.absent.forEach(a => { const tr = document.createElement("tr"); [R[a.round].label, a.roundTitle, a.prize, a.name, a.dept, a.empId].forEach(v => { const td = document.createElement("td"); td.textContent = v ?? ""; tr.appendChild(td); }); b2.appendChild(tr); });
+      t2.appendChild(b2); body.appendChild(t2);
+    }
+    $("#results").classList.remove("hidden");
+  }
+  function exportCSV() {
+    const blob = new Blob(["\uFEFF" + Core.csv(state, slots())], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a"), d = new Date();
+    a.href = URL.createObjectURL(blob); a.download = `得獎名單_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}.csv`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  // ---------- setup ----------
+  function demoNames(n) {
+    const sur = "王李張劉陳楊黃趙吳周徐孫馬朱胡郭何林高羅鄭梁謝宋唐許韓馮鄧曹彭曾蕭田董潘袁蔡蔣余於杜葉程魏蘇呂丁任沈姚盧".split("");
+    const giv = "志明,美玲,家豪,淑芬,建宏,怡君,俊傑,雅婷,宗翰,佩珊,冠宇,欣怡,承恩,詩涵,柏翰,宜蓁,士豪,佳穎,彥廷,筱涵,子軒,思妤,宇翔,婉婷".split(",");
+    const dep = ["業務部", "財務部", "人資部", "研發部", "製造部", "品保部", "資訊部", "行銷部", "總務部", "採購部"];
+    const out = [], used = new Set();
+    for (let i = 0; out.length < n; i++) { const nm = sur[(i * 7) % sur.length] + giv[(i * 5 + Math.floor(i / sur.length)) % giv.length]; if (used.has(nm)) continue; used.add(nm); out.push(`E${String(out.length + 1).padStart(3, "0")},${nm},${dep[out.length % dep.length]}`); }
+    return "工號,姓名,部門\n" + out.join("\n");
+  }
+
+  function renderSetup() {
+    $("#sTitle").value = state.title;
+    $("#sPeople").value = state.peopleText;
+    $("#sBatch").checked = !!state.batch; $("#sSound").checked = !!state.sound;
+    const box = $("#p3cInputs"); box.innerHTML = "";
+    state.prizes3c.forEach((p, i) => { const inp = document.createElement("input"); inp.type = "text"; inp.value = p; inp.placeholder = `3C 好禮 ${i + 1}`; inp.dataset.i = i; box.appendChild(inp); });
+    $("#overview").innerHTML = "<tr><th>輪次</th><th>獎項</th><th>內容</th><th>份數</th></tr>" +
+      [1, 2, 3, 4, 5].map(r => `<tr><td>${R[r].label}</td><td>${R[r].title}</td><td>${R[r].sub}</td><td>${Core.buildSlots(state.prizes3c).filter(s => s.round === r).length}</td></tr>`).join("") +
+      `<tr><td></td><td><b>合計</b></td><td></td><td><b>${Core.buildSlots(state.prizes3c).length}</b></td></tr>`;
+    const anyResult = Object.keys(state.results).length > 0;
+    $("#sStart").textContent = state.started ? "返回抽獎" : "開始抽獎";
+    $("#sReset").classList.toggle("hidden", !anyResult && !state.started);
+    updateCount();
+  }
+  function updateCount() {
+    const { people: p, dupes } = Core.parsePeople($("#sPeople").value), total = Core.buildSlots(state.prizes3c).length;
+    let msg = `共 ${p.length} 人`;
+    if (dupes.length) msg += `（已略過重複 ${dupes.length} 筆）`;
+    $("#peopleCount").textContent = msg;
+    $("#peopleCount").style.color = p.length >= total ? "#8ce99a" : "#ffa8a8";
+    $("#setupMsg").textContent = p.length && p.length < total ? `提醒：名單 ${p.length} 人少於獎項 ${total} 份，抽到沒人時會停止。` : "";
+  }
+  function readSetup() {
+    state.title = $("#sTitle").value.trim() || "尾牙抽獎";
+    state.peopleText = $("#sPeople").value;
+    state.batch = $("#sBatch").checked; state.sound = $("#sSound").checked;
+    state.prizes3c = [...$("#p3cInputs").querySelectorAll("input")].map((x, i) => x.value.trim() || `3C 好禮 ${i + 1}`);
+    people = Core.parsePeople(state.peopleText).people;
+    save();
+  }
+  function openSetup() {
+    if (!["idle", "intro", "finale", "setup"].includes(phase)) return;
+    $("#intro").classList.add("hidden"); $("#finale").classList.add("hidden");
+    phase = "setup"; renderSetup(); $("#setup").classList.remove("hidden");
+  }
+  function startFromSetup() {
+    readSetup();
+    if (!people.length) { $("#setupMsg").textContent = "請先輸入參加名單。"; return; }
+    Sfx.unlock();
+    state.started = true; save();
+    $("#setup").classList.add("hidden");
+    updateSoundBtn();
+    if (state.pending && state.pending.length) { phase = "idle"; renderPanel(); showReveal(state.pending, false); return; }
+    maybeIntro();
+  }
+
+  async function readFile(file) {
+    const buf = await file.arrayBuffer();
+    let txt = new TextDecoder("utf-8").decode(buf);
+    if (txt.includes("\uFFFD")) { try { txt = new TextDecoder("big5").decode(buf); } catch (e) {} }
+    $("#sPeople").value = txt.replace(/^\uFEFF/, "").trim(); updateCount();
+  }
+
+  function updateSoundBtn() { $("#tSound").textContent = state.sound ? "🔊 音效" : "🔇 靜音"; }
+
+  // ---------- events ----------
+  $("#btnDraw").addEventListener("click", () => { if (Core.cursor(state, slots()) >= slots().length) showResults(); else startDraw(); });
+  $("#btnNext").addEventListener("click", next);
+  $("#reveal").addEventListener("click", e => { if (phase === "capsule" && !e.target.closest("button")) openAll(); });
+  $("#intro").addEventListener("click", () => { if (phase === "intro") closeIntro(); });
+  $("#btnFinaleList").addEventListener("click", () => { $("#finale").classList.add("hidden"); phase = "idle"; showResults(); });
+  $("#tList").addEventListener("click", showResults);
+  $("#btnResClose").addEventListener("click", () => $("#results").classList.add("hidden"));
+  $("#btnExport").addEventListener("click", exportCSV);
+  $("#tSetup").addEventListener("click", openSetup);
+  $("#tSound").addEventListener("click", () => { state.sound = !state.sound; save(); updateSoundBtn(); Sfx.unlock(); });
+  $("#tFull").addEventListener("click", () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); });
+  $("#sPeople").addEventListener("input", updateCount);
+  $("#sDemo").addEventListener("click", () => { if ($("#sPeople").value.trim() && !confirm("要用測試名單取代目前的名單嗎？")) return; $("#sPeople").value = demoNames(100); updateCount(); });
+  $("#sImport").addEventListener("click", () => $("#sFile").click());
+  $("#sFile").addEventListener("change", e => { const f = e.target.files[0]; if (f) readFile(f); e.target.value = ""; });
+  $("#sStart").addEventListener("click", startFromSetup);
+  $("#sReset").addEventListener("click", () => {
+    if (!confirm("確定要清除所有抽獎結果嗎？（名單與設定會保留，此動作無法復原）")) return;
+    Object.assign(state, { results: {}, absent: [], pending: null, introShown: 0, started: false }); save(); renderSetup();
+  });
+
+  addEventListener("keydown", e => {
+    if (e.target.matches("input, textarea")) return;
+    if (e.code !== "Space" && e.code !== "Enter") return;
+    if (!$("#results").classList.contains("hidden")) return;
+    e.preventDefault();
+    if (phase === "intro") closeIntro();
+    else if (phase === "idle") { if (Core.cursor(state, slots()) < slots().length) startDraw(); }
+    else if (phase === "capsule") openAll();
+    else if (phase === "revealed") next();
+  });
+
+  // ---------- boot ----------
+  updateSoundBtn();
+  renderGlobe(1);
+  renderSetup();
+  if (state.started) startFromSetup();
+
+  window.__app = { get state() { return state; }, get phase() { return phase; }, slots, people: () => people };
+})();
+</script>
+</body>
+</html>
