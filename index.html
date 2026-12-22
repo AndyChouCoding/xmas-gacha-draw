@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>幸運扭蛋抽獎</title>
+<title>2027聖誕大抽獎</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #0b1026; }
@@ -30,39 +30,78 @@
   #tools { margin-left: auto; display: flex; gap: 10px; }
   #tools button { background: #ffffff14; color: #fff; font-size: 17px; padding: 8px 16px; border-radius: 999px; border: 1px solid #ffffff22; }
   #tools button:hover { background: #ffffff2a; }
+  #tools button.on { background: linear-gradient(#ffe066, #f59f00); color: #7a1515; border-color: transparent; font-weight: 900; animation: pulse 1.6s ease-in-out infinite; }
+  #autoBadge { position: absolute; right: 40px; bottom: 26px; z-index: 35; background: #000a; border: 2px solid #ffd43b; color: #ffe066; font-size: 20px; font-weight: 900; padding: 8px 18px; border-radius: 999px; pointer-events: none; }
+  #autoBadge i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #ff6b6b; margin-right: 10px; animation: blink 1s infinite; }
 
   /* ---------- machine ---------- */
-  #machine { position: absolute; left: 130px; top: 105px; width: 480px; height: 760px; }
-  #globeCap { position: absolute; left: 165px; top: -18px; width: 150px; height: 44px; border-radius: 22px 22px 8px 8px;
-    background: linear-gradient(#ff6b6b, #c92a2a); box-shadow: 0 4px 0 #8f1d1d; z-index: 2; }
-  #globe { position: absolute; left: 40px; top: 10px; width: 400px; height: 400px; border-radius: 50%; overflow: hidden;
-    background: radial-gradient(circle at 50% 55%, #ffffff18 0, #ffffff08 60%, #ffffff20 100%);
-    border: 10px solid #ffffff55; box-shadow: inset 0 0 40px #ffffff30, 0 10px 30px #0008; z-index: 1; }
-  #globe::after { content: ""; position: absolute; left: 60px; top: 40px; width: 110px; height: 60px; border-radius: 50%;
-    background: #ffffff40; transform: rotate(-30deg); filter: blur(4px); }
-  #body { position: absolute; left: 0; top: 345px; width: 480px; height: 335px; border-radius: 40px 40px 30px 30px;
-    background: linear-gradient(90deg, #c92a2a 0%, #ff5c5c 35%, #e03131 70%, #a61e1e 100%);
-    box-shadow: inset 0 8px 0 #ff8787, inset 0 -10px 0 #8f1d1d, 0 20px 40px #0009; z-index: 2; }
-  #plate { position: absolute; left: 50%; top: 26px; transform: translateX(-50%); padding: 6px 30px; border-radius: 14px;
-    background: #7a1515; color: #ffe066; font-size: 30px; font-weight: 900; letter-spacing: 8px; white-space: nowrap; box-shadow: inset 0 3px 6px #0006; }
-  #knob { position: absolute; left: 205px; top: 100px; width: 140px; height: 140px; border-radius: 50%;
-    background: radial-gradient(circle at 40% 35%, #fff, #dfe3ea 60%, #aab2bf); box-shadow: 0 6px 0 #7d8592, 0 10px 18px #0007; }
-  #knob::after { content: ""; position: absolute; left: 14px; right: 14px; top: 56px; height: 28px; border-radius: 14px;
-    background: linear-gradient(#ffd43b, #f08c00); box-shadow: 0 3px 0 #a35f00; }
-  #coinSlot { position: absolute; left: 392px; top: 110px; width: 32px; height: 82px; border-radius: 10px; background: #ffd43b; padding: 8px 11px; box-shadow: 0 4px 0 #a35f00; }
-  #coinSlot::after { content: ""; display: block; width: 10px; height: 100%; border-radius: 5px; background: #1b1b1b; }
-  #coinLabel { position: absolute; left: 380px; top: 200px; width: 56px; text-align: center; font-size: 18px; font-weight: 700; color: #ffe066; }
-  #coinSlot.glow { box-shadow: 0 0 24px 8px #ffd43b, 0 4px 0 #a35f00; }
-  #coin { position: absolute; left: 380px; top: -20px; width: 56px; height: 56px; border-radius: 50%; opacity: 0; z-index: 3;
-    background: radial-gradient(circle at 40% 35%, #fff3bf, #fcc419 45%, #e67700); border: 4px solid #f59f00;
-    color: #a35f00; font-weight: 900; font-size: 26px; display: grid; place-items: center; }
-  #chute { position: absolute; left: 38px; top: 190px; width: 150px; height: 112px; border-radius: 22px; background: #2b0a0a;
-    box-shadow: inset 0 10px 20px #000, 0 3px 0 #ff8787; overflow: hidden; }
-  #chute::before { content: "出口"; position: absolute; left: 0; right: 0; top: -2px; text-align: center; font-size: 14px; color: #ffffff40; }
-  #outCap { position: absolute; left: 39px; top: 22px; opacity: 0; }
-  #outBadge { position: absolute; right: 6px; top: 6px; background: #ffd43b; color: #7a1515; font-weight: 900; border-radius: 10px; padding: 0 8px; font-size: 18px; }
-  #legs { position: absolute; left: 30px; top: 672px; width: 420px; height: 52px; border-radius: 0 0 26px 26px;
-    background: linear-gradient(#3b1111, #1f0808); box-shadow: 0 14px 30px #000a; }
+  /* Japanese-style square capsule-toy cabinet */
+  #machine { position: absolute; left: 160px; top: 92px; width: 440px; height: 800px; }
+  #m-shadow { position: absolute; left: -30px; top: 770px; width: 500px; height: 40px; border-radius: 50%; background: radial-gradient(#000b, transparent 70%); }
+  #m-side { position: absolute; left: 432px; top: 104px; width: 22px; height: 660px; border-radius: 0 14px 14px 0;
+    background: linear-gradient(90deg, #7d1010, #a51a1a 40%, #6a0d0d); transform: skewY(-28deg); transform-origin: left top; }
+  /* header sign */
+  #m-sign { position: absolute; left: 6px; top: 0; width: 428px; height: 92px; border-radius: 20px 20px 10px 10px;
+    background: linear-gradient(#ffffff, #f1f3f5 55%, #dee2e6); box-shadow: 0 0 0 6px #c92a2a, inset 0 -6px 10px #0002, 0 8px 18px #0007; overflow: hidden; }
+  #m-sign .bulbs { position: absolute; left: 10px; right: 10px; display: flex; justify-content: space-between; }
+  #m-sign .bulbs.t { top: 6px; } #m-sign .bulbs.b { bottom: 6px; }
+  #m-sign .bulbs i { width: 9px; height: 9px; border-radius: 50%; background: #ffd43b; box-shadow: 0 0 8px #ffd43b; animation: bulb 1s steps(1) infinite; }
+  #m-sign .bulbs i:nth-child(2n) { animation-delay: .5s; }
+  @keyframes bulb { 50% { background: #b08900; box-shadow: none; } }
+  #m-sign .txt { position: absolute; inset: 20px 0 0; text-align: center; color: #c92a2a; font-weight: 900; font-size: 40px; letter-spacing: 10px; line-height: 1.05; text-shadow: 0 3px 0 #ffc9c9; }
+  #m-sign .txt small { display: block; font-size: 12px; letter-spacing: 8px; line-height: 14px; color: #868e96; text-shadow: none; }
+  /* upper cabinet with acrylic window */
+  #m-cab { position: absolute; left: 0; top: 104px; width: 440px; height: 372px; border-radius: 22px 22px 8px 8px;
+    background: linear-gradient(90deg, #a51a1a 0%, #e03131 10%, #ff6b6b 26%, #f03e3e 45%, #e03131 80%, #a51a1a 100%);
+    box-shadow: inset 0 6px 0 #ff8787, inset 0 -6px 0 #8f1d1d, 0 10px 24px #0007; }
+  #m-window { position: absolute; left: 34px; top: 28px; width: 372px; height: 316px; border-radius: 16px; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 30%, #ffffff, #e9edf2 55%, #c3cbd6);
+    box-shadow: 0 0 0 7px #e9ecef, 0 0 0 9px #868e96, 0 0 0 11px #7a1515; }
+  #capCanvas { position: absolute; left: 0; top: 0; width: 372px; height: 316px; }
+  #m-window .shade { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 18px 24px -10px #0006, inset 0 -10px 18px -8px #0005, inset 14px 0 18px -12px #0004, inset -14px 0 18px -12px #0004; }
+  #m-window .glass { position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(112deg, transparent 0 14%, #ffffff70 15%, #ffffff28 23%, transparent 24% 58%, #ffffff40 59%, #ffffff12 63%, transparent 64%),
+                linear-gradient(#ffffff26, transparent 30%); }
+  #m-window .tag { position: absolute; right: 10px; top: 10px; background: #ffffffd8; color: #c92a2a; border: 2px solid #c92a2a; border-radius: 8px; padding: 2px 10px; font-size: 15px; font-weight: 900; transform: rotate(4deg); box-shadow: 0 2px 4px #0003; }
+  .screw { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #adb5bd 60%, #495057); box-shadow: 0 1px 1px #0006; }
+  .screw::after { content: ""; position: absolute; left: 2px; right: 2px; top: 5px; height: 2px; background: #495057; transform: rotate(35deg); }
+  /* lower front: coin mechanism + outlet */
+  #m-low { position: absolute; left: 0; top: 480px; width: 440px; height: 290px; border-radius: 8px 8px 18px 18px;
+    background: linear-gradient(90deg, #a51a1a 0%, #e03131 10%, #ff6b6b 26%, #f03e3e 45%, #e03131 80%, #a51a1a 100%);
+    box-shadow: inset 0 6px 0 #ff8787, inset 0 -8px 0 #8f1d1d, 0 14px 26px #0008; }
+  #m-mech { position: absolute; left: 62px; top: 16px; width: 316px; height: 176px; border-radius: 22px;
+    background: repeating-linear-gradient(90deg, #ffffff10 0 2px, transparent 2px 5px), linear-gradient(135deg, #f8f9fa, #ced4da 38%, #f1f3f5 55%, #adb5bd 85%, #dee2e6);
+    box-shadow: inset 0 2px 0 #fff, inset 0 -3px 0 #868e96, 0 5px 10px #0006; }
+  #m-dial { position: absolute; left: 22px; top: 12px; width: 152px; height: 152px; border-radius: 50%;
+    background: radial-gradient(circle at 50% 50%, #495057 0 58%, #ced4da 59%, #f8f9fa 66%, #868e96 72%, #343a40 74%);
+    box-shadow: 0 4px 8px #0007; }
+  #knob { position: absolute; left: 12px; top: 12px; width: 128px; height: 128px; border-radius: 50%;
+    background: radial-gradient(circle, #e9ecef 0 30%, #adb5bd 31% 33%, #dee2e6 34%); box-shadow: inset 0 -6px 10px #0004; }
+  #knob .grip { position: absolute; left: 4px; right: 4px; top: 46px; height: 36px; border-radius: 18px;
+    background: linear-gradient(#ffffff, #ced4da 45%, #868e96 55%, #dee2e6); box-shadow: 0 3px 0 #495057, 0 6px 8px #0006; }
+  #knob .mark { position: absolute; left: 58px; top: 4px; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 12px solid #e03131; }
+  #m-dial .gloss { position: absolute; inset: 14px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle at 34% 28%, #ffffffb0 0, #ffffff30 22%, transparent 45%); }
+  #m-coinbox { position: absolute; left: 196px; top: 14px; width: 104px; height: 148px; border-radius: 14px;
+    background: linear-gradient(135deg, #e9ecef, #adb5bd 50%, #dee2e6); box-shadow: inset 0 2px 0 #fff, inset 0 -2px 0 #868e96, 0 3px 6px #0005; }
+  #m-coinbox .lbl { position: absolute; top: 8px; left: 0; right: 0; text-align: center; font-size: 15px; font-weight: 900; color: #c92a2a; letter-spacing: 2px; }
+  #coinSlot { position: absolute; left: 44px; top: 36px; width: 16px; height: 74px; border-radius: 8px; background: linear-gradient(90deg, #000, #343a40 50%, #000);
+    box-shadow: 0 0 0 4px #868e96, 0 0 0 6px #f8f9fa; }
+  #coinSlot.glow { box-shadow: 0 0 0 4px #868e96, 0 0 0 6px #ffe066, 0 0 22px 8px #ffd43b; }
+  #m-coinbox .ret { position: absolute; left: 30px; bottom: 10px; width: 44px; height: 14px; border-radius: 7px; background: linear-gradient(#495057, #212529); box-shadow: inset 0 2px 3px #000; }
+  #coin { position: absolute; left: 0; top: 0; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; opacity: 0; z-index: 6;
+    background: radial-gradient(circle at 38% 32%, #fff9db, #fcc419 45%, #e67700); border: 3px solid #f59f00; box-shadow: inset 0 0 0 4px #ffe066, 0 4px 8px #0007;
+    color: #a35f00; font-weight: 900; font-size: 20px; display: grid; place-items: center; }
+  #m-price { position: absolute; left: 16px; top: 206px; width: 92px; height: 64px; border-radius: 10px; background: #ffe066; color: #7a1515; text-align: center; font-weight: 900; box-shadow: 0 3px 0 #b08900; transform: rotate(-4deg); }
+  #m-price b { font-size: 30px; line-height: 38px; } #m-price span { display: block; font-size: 13px; margin-top: -4px; }
+  #m-out { position: absolute; left: 132px; top: 200px; width: 176px; height: 78px; border-radius: 40px 40px 14px 14px;
+    background: linear-gradient(#0b0b0b, #2b2b2b); box-shadow: inset 0 10px 18px #000, 0 0 0 5px #dee2e6, 0 0 0 7px #868e96; overflow: hidden; perspective: 400px; }
+  #m-out .tray { position: absolute; left: 6px; right: 6px; bottom: 0; height: 22px; border-radius: 0 0 10px 10px; background: linear-gradient(#3b3b3b, #1a1a1a); }
+  #outCap { position: absolute; left: 60px; top: 8px; opacity: 0; z-index: 1; }
+  #m-flap { position: absolute; left: 0; right: 0; top: 0; height: 78px; transform-origin: 50% 0; z-index: 2;
+    background: linear-gradient(#ffffff38, #ffffff12 60%, #ffffff24); border-bottom: 3px solid #ffffff50; }
+  #outBadge { position: absolute; right: 12px; top: 8px; z-index: 3; background: #ffd43b; color: #7a1515; font-weight: 900; border-radius: 10px; padding: 0 8px; font-size: 18px; }
+  #m-outlbl { position: absolute; right: 22px; top: 222px; width: 92px; text-align: center; color: #fff; font-weight: 900; font-size: 18px; text-shadow: 0 2px 0 #7a1515; line-height: 1.2; }
+  #m-plinth { position: absolute; left: 14px; top: 766px; width: 412px; height: 20px; border-radius: 0 0 12px 12px; background: linear-gradient(#343a40, #111); }
 
   /* ---------- capsules ---------- */
   .cap { position: absolute; width: var(--s, 70px); height: var(--s, 70px); border-radius: 50%; overflow: hidden;
@@ -129,7 +168,6 @@
   .half.top { top: 0; border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: radial-gradient(circle at 32% 45%, #ffffffc0 0 9%, transparent 28%), radial-gradient(circle at 50% 120%, color-mix(in srgb, var(--c) 70%, #000) 0, var(--c) 70%);
     border-bottom: 8px solid color-mix(in srgb, var(--c) 65%, #000); box-shadow: inset -10px 10px 24px #ffffff30; }
   .half.bot { bottom: 0; border-radius: 0 0 50% 50% / 0 0 100% 100%; background: linear-gradient(#ffffff, #d6dde6); box-shadow: inset -12px -16px 26px #0003; }
-  .bigcap .q { position: absolute; left: 0; right: 0; top: 18%; text-align: center; font-size: calc(var(--s) * .22); font-weight: 900; color: #ffffffd0; text-shadow: 0 3px 0 #0004; }
 
   .card { position: absolute; left: 50%; top: 50%; opacity: 0; transform: translate(-50%, -50%) scale(.2); text-align: center;
     background: linear-gradient(#fffdf5, #fff1cc); color: #3b1a00; border-radius: 28px; box-shadow: 0 0 0 6px var(--c), 0 20px 50px #000a; overflow: hidden; }
@@ -145,11 +183,6 @@
   .c-dept { color: #7a5a3a; font-weight: 700; min-height: 1em; }
   .single .c-dept { font-size: 32px; margin-top: 6px; }
   .multi .c-dept { font-size: 20px; margin-top: 4px; }
-  .c-tag { position: absolute; right: 14px; top: 14px; background: #e03131; color: #fff; font-weight: 800; border-radius: 8px; padding: 2px 10px; font-size: 18px; }
-  .c-redraw { margin-top: 16px; background: #00000012; color: #7a5a3a; border-radius: 999px; font-weight: 700; border: 1px dashed #7a5a3a80; }
-  .single .c-redraw { font-size: 20px; padding: 8px 22px; }
-  .multi .c-redraw { font-size: 15px; padding: 5px 12px; }
-  .c-redraw:hover { background: #00000022; }
 
   /* intro / finale */
   #intro .i-round, #finale .i-round { font-size: 40px; font-weight: 800; letter-spacing: 8px; color: #ffffffcc; }
@@ -197,8 +230,9 @@
 <body>
 <div id="stage">
   <div id="topbar">
-    <div id="evTitle">尾牙抽獎</div>
+    <div id="evTitle">2027聖誕大抽獎</div>
     <div id="tools">
+      <button id="tAuto">▶ 自動 (A)</button>
       <button id="tSound">🔊 音效</button>
       <button id="tList">📋 得獎名單</button>
       <button id="tSetup">⚙ 設定</button>
@@ -207,17 +241,27 @@
   </div>
 
   <div id="machine">
-    <div id="globeCap"></div>
-    <div id="globe"></div>
-    <div id="coin">$</div>
-    <div id="body">
-      <div id="plate">幸運扭蛋</div>
-      <div id="coinSlot"></div>
-      <div id="coinLabel">投幣</div>
-      <div id="knob"></div>
-      <div id="chute"><div id="outCap" class="cap" style="--s:72px"></div><div id="outBadge" class="hidden"></div></div>
+    <div id="m-shadow"></div>
+    <div id="m-side"></div>
+    <div id="m-sign"><div class="bulbs t"></div><div class="bulbs b"></div><div class="txt"><small>CAPSULE TOY</small>幸運扭蛋</div></div>
+    <div id="m-cab">
+      <div class="screw" style="left:12px;top:12px"></div><div class="screw" style="right:12px;top:12px"></div>
+      <div class="screw" style="left:12px;bottom:12px"></div><div class="screw" style="right:12px;bottom:12px"></div>
+      <div id="m-window"><canvas id="capCanvas" width="372" height="316"></canvas><div class="shade"></div><div class="glass"></div><div class="tag" id="mTag">第一輪</div></div>
     </div>
-    <div id="legs"></div>
+    <div id="m-low">
+      <div id="m-mech">
+        <div id="m-dial"><div id="knob"><div class="mark"></div><div class="grip"></div></div><div class="gloss"></div></div>
+        <div id="m-coinbox"><div class="lbl">投幣口</div><div id="coinSlot"></div><div class="ret"></div></div>
+        <div class="screw" style="left:8px;top:8px"></div><div class="screw" style="right:8px;top:8px"></div>
+        <div class="screw" style="left:8px;bottom:8px"></div><div class="screw" style="right:8px;bottom:8px"></div>
+      </div>
+      <div id="m-price"><b>1</b>回<span>投幣 1 枚</span></div>
+      <div id="m-out"><div class="tray"></div><div id="outCap" class="cap" style="--s:62px"></div><div id="outBadge" class="hidden"></div><div id="m-flap"></div></div>
+      <div id="m-outlbl">◀ 取物口<br><small style="font-size:13px;opacity:.8">轉一圈出一顆</small></div>
+    </div>
+    <div id="m-plinth"></div>
+    <div id="coin">$</div>
   </div>
 
   <div id="panel">
@@ -259,19 +303,20 @@
   </div>
 
   <div id="setup">
-    <h1>⚙ 抽獎設定 <small>設定會自動儲存在這台電腦的瀏覽器裡</small></h1>
+    <h1>⚙ 抽獎設定 <small>設定會自動儲存在這台電腦的瀏覽器裡</small><small id="appVersion" style="margin-left:auto">v1.0.0</small></h1>
     <div>
       <label class="l">活動標題</label>
       <input type="text" id="sTitle">
       <label class="l">參加名單（一行一人）</label>
-      <textarea id="sPeople" spellcheck="false" placeholder="格式：&#10;姓名&#10;姓名,部門&#10;工號,姓名,部門&#10;&#10;例如：&#10;王小明,業務部&#10;A001,陳美玲,財務部"></textarea>
+      <textarea id="sPeople" spellcheck="false" placeholder="格式（一行一人）：工號,姓名,單位&#10;&#10;例如：&#10;工號,姓名,單位&#10;A001,王小明,業務部&#10;A002,陳美玲,財務部&#10;&#10;可用逗號、Tab（從 Excel 直接貼上）或空白分隔"></textarea>
       <div class="row">
         <button class="btn" id="sImport">匯入 CSV</button>
+        <button class="btn" id="sDemo30">載入預設 30 人</button>
         <button class="btn" id="sDemo">產生 100 人測試名單</button>
         <input type="file" id="sFile" accept=".csv,.txt,text/csv" class="hidden">
         <span id="peopleCount"></span>
       </div>
-      <div class="note" style="margin-top:8px">第一行若含「姓名」會被當成標題略過。名單不用排序，抽獎時會用瀏覽器的密碼學亂數隨機抽出。</div>
+      <div class="note" style="margin-top:8px">格式：工號,姓名,單位（逗號、Tab 或空白分隔，可直接從 Excel 複製貼上）。第一行若是「工號 姓名 單位」標題會自動略過。名單不用排序，抽獎時會用瀏覽器的密碼學亂數隨機抽出。</div>
     </div>
     <div>
       <label class="l">第四輪 3C 精選好禮品項（依抽出順序）</label>
@@ -289,6 +334,12 @@
     </div>
   </div>
 
+  <div id="locked" class="overlay hidden" style="z-index:60;background:#070b1ef8;text-align:center">
+    <div class="i-round" style="font-size:52px;font-weight:900;letter-spacing:4px;color:#ff8787">此分頁已停止抽獎</div>
+    <div style="font-size:28px;margin-top:24px;line-height:1.6;color:#ffffffd0">偵測到另一個分頁也在使用這份抽獎紀錄。<br>為避免同一人重複中獎，請關閉多餘的分頁，只保留一個分頁抽獎。</div>
+    <button onclick="location.reload()" style="margin-top:40px;font-size:28px;font-weight:900;padding:16px 44px;border-radius:40px;color:#7a1515;background:linear-gradient(#ffe066,#f59f00)">重新載入此分頁</button>
+  </div>
+  <div id="autoBadge" class="hidden"><i></i>自動抽獎中・按 A 停止</div>
   <canvas id="fx" width="1600" height="900"></canvas>
 </div>
 
@@ -319,20 +370,28 @@ const Core = (() => {
     return s;
   }
 
+  // identity of a person: 工號 when present (so typos in 姓名/單位 or later edits cannot make a second entry), else 姓名+單位
+  function personId(p) { return p.empId ? "id:" + String(p.empId).trim().toUpperCase() : "nm:" + p.name + "|" + (p.dept || ""); }
+
   function parsePeople(text) {
     const people = [], dupes = [], seen = new Set();
     const lines = String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/);
-    lines.forEach((raw, li) => {
+    let first = true;
+    lines.forEach(raw => {
       const line = raw.trim();
       if (!line) return;
-      const cols = line.split(/\s*[,\t，]\s*/).map(c => c.replace(/^"(.*)"$/, "$1").trim());
-      if (li === 0 && cols.some(c => c === "姓名" || c.toLowerCase() === "name")) return;
+      // format: 工號,姓名,單位 — separated by comma, tab (Excel paste), full-width comma, or spaces
+      const sep = /[,\t，]/.test(line) ? /\s*[,\t，]\s*/ : /\s+/;
+      const cols = line.split(sep).map(c => c.replace(/^"(.*)"$/, "$1").trim());
+      const isHeader = first && cols.some(c => ["工號", "姓名", "單位", "name"].includes(c.toLowerCase()));
+      first = false;
+      if (isHeader) return;
       let empId = "", name = "", dept = "";
       if (cols.length >= 3) [empId, name, dept] = cols;
       else if (cols.length === 2) [name, dept] = cols;
       else name = cols[0];
       if (!name) return;
-      const key = [empId, name, dept].join("|");
+      const key = personId({ empId, name, dept });
       if (seen.has(key)) { dupes.push(name); return; }
       seen.add(key);
       people.push({ key, empId, name, dept });
@@ -341,11 +400,11 @@ const Core = (() => {
   }
 
   function newState() {
-    return { v: 1, title: "2027 尾牙抽獎", peopleText: "", prizes3c: DEFAULT_3C.slice(), batch: false, sound: true,
-      started: false, results: {}, absent: [], pending: null, introShown: 0 };
+    return { v: 1, title: "2027聖誕大抽獎", peopleText: "", prizes3c: DEFAULT_3C.slice(), batch: false, sound: true,
+      started: false, results: {}, pending: null, introShown: 0 };
   }
 
-  const usedKeys = st => new Set([...Object.values(st.results).map(r => r.key), ...st.absent.map(a => a.key)]);
+  const usedKeys = st => new Set(Object.values(st.results).map(personId)); // recomputed, so older saved results are matched by 工號 too
   function pool(st, people) { const u = usedKeys(st); return people.filter(p => !u.has(p.key)); }
   function cursor(st, slots) { let i = 0; while (i < slots.length && st.results[i]) i++; return i; }
 
@@ -377,22 +436,11 @@ const Core = (() => {
     const start = cursor(st, slots), out = [];
     for (let k = 0; k < n; k++) {
       const j = rng(avail.length), p = avail.splice(j, 1)[0], s = slots[start + k];
-      st.results[start + k] = { ...p, round: s.round, roundTitle: s.roundTitle, prize: s.prize, time: now, redraw: false };
+      st.results[start + k] = { ...p, round: s.round, roundTitle: s.roundTitle, prize: s.prize, time: now };
       out.push(start + k);
     }
     st.pending = out;
     return out;
-  }
-
-  function redraw(st, slotIdx, people, rng = rngInt, now = Date.now()) {
-    const r = st.results[slotIdx];
-    if (!r) return null;
-    const avail = pool(st, people).filter(p => p.key !== r.key);
-    if (!avail.length) return null;
-    st.absent.push({ key: r.key, empId: r.empId, name: r.name, dept: r.dept, round: r.round, roundTitle: r.roundTitle, prize: r.prize, time: now });
-    const p = pick(avail, rng);
-    st.results[slotIdx] = { ...p, round: r.round, roundTitle: r.roundTitle, prize: r.prize, time: now, redraw: true };
-    return st.results[slotIdx];
   }
 
   function confirm(st) { st.pending = null; }
@@ -400,16 +448,12 @@ const Core = (() => {
   function csv(st, slots) {
     const q = v => { v = String(v ?? ""); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     const t = ms => { const d = new Date(ms), z = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
-    const rows = [["序號", "輪次", "獎項", "獎品", "姓名", "部門", "工號", "補抽", "時間"]];
-    slots.forEach((s, i) => { const r = st.results[i]; if (r) rows.push([i + 1, ROUNDS[r.round].label, r.roundTitle, r.prize, r.name, r.dept, r.empId, r.redraw ? "是" : "", t(r.time)]); });
-    if (st.absent.length) {
-      rows.push([]); rows.push(["未到現場（已取消資格）"]); rows.push(["", "輪次", "獎項", "獎品", "姓名", "部門", "工號", "", "時間"]);
-      st.absent.forEach(a => rows.push(["", ROUNDS[a.round].label, a.roundTitle, a.prize, a.name, a.dept, a.empId, "", t(a.time)]));
-    }
+    const rows = [["序號", "輪次", "獎項", "獎品", "工號", "姓名", "單位", "時間"]];
+    slots.forEach((s, i) => { const r = st.results[i]; if (r) rows.push([i + 1, ROUNDS[r.round].label, r.roundTitle, r.prize, r.empId, r.name, r.dept, t(r.time)]); });
     return rows.map(r => r.map(q).join(",")).join("\r\n");
   }
 
-  return { ROUNDS, DEFAULT_3C, buildSlots, parsePeople, newState, pool, cursor, nextCount, draw, redraw, confirm, csv, rngInt };
+  return { ROUNDS, DEFAULT_3C, buildSlots, personId, parsePeople, newState, pool, cursor, nextCount, draw, confirm, csv, rngInt };
 })();
 if (typeof module !== "undefined") module.exports = Core;
 </script>
@@ -425,9 +469,24 @@ if (typeof module !== "undefined") module.exports = Core;
   const R = Core.ROUNDS;
 
   // ---------- state ----------
-  let state = Core.newState();
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) state = Object.assign(Core.newState(), s); } catch (e) {}
-  const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+  let state = Core.newState(), hadSaved = false;
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) { state = Object.assign(Core.newState(), s); hadSaved = true; } } catch (e) {}
+  if (state.title === "2027 尾牙抽獎") state.title = "2027聖誕大抽獎"; // old default title → new default
+  if (!hadSaved) state.peopleText = demoNames(30); // first visit: preload 30 sample people
+  // another tab writing the same storage would let both tabs draw the same person: detect it and lock this tab
+  let lastSaved = localStorage.getItem(KEY);
+  const otherTabChanged = () => localStorage.getItem(KEY) !== lastSaved;
+  function save() {
+    if (otherTabChanged()) { lockTab(); return false; }
+    lastSaved = JSON.stringify(state); localStorage.setItem(KEY, lastSaved); return true;
+  }
+  let tabLocked = false;
+  function lockTab() {
+    tabLocked = true; phase = "locked";
+    ["#reveal", "#intro", "#finale", "#results"].forEach(sel => document.querySelector(sel).classList.add("hidden"));
+    document.querySelector("#locked").classList.remove("hidden");
+  }
+  addEventListener("storage", e => { if (e.key === KEY && e.newValue !== lastSaved) lockTab(); });
   let people = Core.parsePeople(state.peopleText).people;
   const slots = () => Core.buildSlots(state.prizes3c);
   let phase = "setup";
@@ -458,7 +517,8 @@ if (typeof module !== "undefined") module.exports = Core;
     return {
       unlock: () => { if (on()) ctx(); },
       coin: () => { tone(1975, .09, "square", .06); tone(2637, .35, "square", .06, .08); },
-      crank: d => { const n = Math.round(d / 120); for (let i = 0; i < n; i++) { noise(.04, .35, i * .12 / SPEED, 1800); tone(320, .04, "square", .03, i * .12 / SPEED); } },
+      click: () => { noise(.025, .5, 0, 2500); tone(1400, .03, "square", .05); noise(.03, .3, .05 / SPEED, 1200); },
+      rattle: ms => { const n = Math.round(ms / 45); for (let i = 0; i < n; i++) { const t = i * ms / 1000 / n / SPEED + Math.random() * .02; noise(.035, .12 + Math.random() * .12, t, 900 + Math.random() * 1800); if (Math.random() < .3) tone(600 + Math.random() * 900, .04, "triangle", .04, t); } },
       drop: () => { tone(220, .3, "sine", .5, 0, 60); noise(.1, .3, 0, 400); tone(160, .2, "sine", .3, .22, 50); },
       pop: () => { noise(.15, .5, 0, 3000); tone(880, .12, "triangle", .2, .03); tone(1320, .25, "triangle", .2, .1); },
       fanfare: lvl => { const notes = [523, 659, 784, 1047, 1319, 1568]; const n = 3 + Math.min(lvl, 3);
@@ -506,20 +566,82 @@ if (typeof module !== "undefined") module.exports = Core;
   const shade = (hex, amt) => { const n = parseInt(hex.slice(1), 16), c = v => Math.max(0, Math.min(255, v + amt)); return "#" + [n >> 16, (n >> 8) & 255, n & 255].map(v => c(v).toString(16).padStart(2, "0")).join(""); };
   function capColors(round) { const c = R[round].color; return [c, shade(c, 40), shade(c, -30), c, "#ff6b6b", "#ffd43b"]; }
 
-  function renderGlobe(round) {
-    const gl = $("#globe"); gl.innerHTML = "";
-    const cols = capColors(round), rows = [[322, 5], [262, 6], [202, 6], [146, 5], [96, 3]];
-    let k = 0;
-    rows.forEach(([y, n], ri) => {
-      const half = Math.sqrt(Math.max(0, 190 * 190 - (y + 35 - 190) ** 2)) - 40, w = (2 * half) / Math.max(1, n - 1);
-      for (let i = 0; i < n; i++) {
-        const el = document.createElement("div"); el.className = "cap";
-        const x = 190 - half + i * w - 35 + (ri % 2 ? 12 : -8) + ((k * 37) % 13 - 6);
-        el.style.cssText = `--s:70px;--c:${cols[k % cols.length]};left:${x}px;top:${y - 8 + (k * 53) % 15}px;transform:rotate(${(k * 67) % 360}deg)`;
-        gl.appendChild(el); k++;
+  // ---------- capsules inside the window: small 2D physics sim ----------
+  const Caps = (() => {
+    const cv = $("#capCanvas"), g = cv.getContext("2d"), W = 372, H = 316, RAD = 27, FULL = 36;
+    let balls = [], stir = 0, running = false, calm = 0, round = 0;
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    function spawn(c, fromTop) {
+      return { x: rnd(RAD, W - RAD), y: fromTop ? rnd(-260, -RAD) : rnd(RAD, H - RAD), vx: rnd(-1, 1), vy: 0, a: rnd(0, 6.3), c, out: false };
+    }
+    function step() {
+      for (const b of balls) {
+        b.vy += .45; b.vx *= .992; b.vy *= .996;
+        if (stir && !b.out && b.y > H - RAD * 3 && Math.random() < .06) { b.vy -= rnd(7, 13) * stir; b.vx += rnd(-4, 4) * stir; }
+        b.x += b.vx; b.y += b.vy; b.a += b.vx / RAD;
+        if (b.x < RAD) { b.x = RAD; b.vx = Math.abs(b.vx) * .5; }
+        if (b.x > W - RAD) { b.x = W - RAD; b.vx = -Math.abs(b.vx) * .5; }
+        if (!b.out && b.y > H - RAD) { b.y = H - RAD; b.vy = -Math.abs(b.vy) * .3; b.vx *= .9; }
+        if (stir && b.y < RAD && b.vy < 0) { b.y = RAD; b.vy = -b.vy * .4; }
       }
-    });
-  }
+      for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
+        const p = balls[i], q = balls[j]; if (p.out || q.out) continue;
+        const dx = q.x - p.x, dy = q.y - p.y, d2 = dx * dx + dy * dy, m = RAD * 2;
+        if (d2 >= m * m || d2 === 0) continue;
+        const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, ov = (m - d) / 2;
+        p.x -= nx * ov; p.y -= ny * ov; q.x += nx * ov; q.y += ny * ov;
+        const rv = (q.vx - p.vx) * nx + (q.vy - p.vy) * ny;
+        if (rv < 0) { const k = -(1.35) * rv / 2; p.vx -= k * nx; p.vy -= k * ny; q.vx += k * nx; q.vy += k * ny; }
+      }
+      balls = balls.filter(b => !(b.out && b.y > H + RAD * 2));
+    }
+    function drawBall(b) {
+      g.save(); g.translate(b.x, b.y);
+      g.save(); g.rotate(b.a);
+      g.beginPath(); g.arc(0, 0, RAD, Math.PI, 0); g.closePath(); g.fillStyle = b.c; g.fill();
+      g.beginPath(); g.arc(0, 0, RAD, 0, Math.PI); g.closePath(); g.fillStyle = "#f4f6f9"; g.fill();
+      g.fillStyle = "#00000030"; g.fillRect(-RAD, -2, RAD * 2, 4);
+      g.restore();
+      const hl = g.createRadialGradient(-RAD * .35, -RAD * .4, 1, 0, 0, RAD);
+      hl.addColorStop(0, "#ffffffd0"); hl.addColorStop(.25, "#ffffff30"); hl.addColorStop(.75, "#00000000"); hl.addColorStop(1, "#00000048");
+      g.beginPath(); g.arc(0, 0, RAD, 0, 7); g.fillStyle = hl; g.fill();
+      g.lineWidth = 1; g.strokeStyle = "#00000030"; g.stroke();
+      g.restore();
+    }
+    function draw() {
+      g.clearRect(0, 0, W, H);
+      const sorted = balls.slice().sort((a, b) => a.y - b.y);
+      for (const b of sorted) drawBall(b);
+    }
+    function loop() {
+      step(); step(); draw();
+      const ke = balls.reduce((s, b) => s + Math.abs(b.vx) + Math.abs(b.vy), 0) / Math.max(1, balls.length);
+      calm = (!stir && ke < .08 && !balls.some(b => b.out || b.y < RAD)) ? calm + 1 : 0;
+      if (calm > 40) { running = false; return; }
+      requestAnimationFrame(loop);
+    }
+    function wake() { calm = 0; if (!running) { running = true; requestAnimationFrame(loop); } }
+    return {
+      setRound(r) {
+        if (r === round) return; const first = !round; round = r;
+        const cols = capColors(r);
+        balls.forEach((b, i) => { b.c = cols[i % cols.length]; });
+        while (balls.length < FULL) balls.push(spawn(cols[balls.length % cols.length], !first));
+        if (first) { for (let i = 0; i < 500; i++) step(); draw(); }
+        wake();
+      },
+      stir(on) { stir = on ? 1 : 0; wake(); },
+      dispense(n) { // the lowest capsules near the middle fall through the floor hole
+        const pick = balls.filter(b => !b.out).sort((a, b) => (b.y - Math.abs(b.x - W / 2) * .4) - (a.y - Math.abs(a.x - W / 2) * .4)).slice(0, n);
+        pick.forEach(b => { b.out = true; b.vx = (W / 2 - b.x) * .02; b.vy = 2; });
+        wake(); return pick.map(b => b.c);
+      },
+      refill(min = FULL) { if (balls.length >= min) return; const cols = capColors(round || 1); let k = 0; while (balls.length < FULL) balls.push(spawn(cols[k++ % cols.length], true)); wake(); },
+    };
+  })();
+
+  function renderGlobe(round) { Caps.setRound(round); $("#mTag").textContent = R[round].label; }
+  (() => { const mk = el => { for (let i = 0; i < 22; i++) el.appendChild(document.createElement("i")); }; document.querySelectorAll("#m-sign .bulbs").forEach(mk); })();
 
   function setTint(round) { stage.style.setProperty("--tint", R[round].color); }
 
@@ -528,7 +650,7 @@ if (typeof module !== "undefined") module.exports = Core;
     const S = slots(), cur = Core.cursor(state, S), done = cur >= S.length;
     const round = done ? 5 : S[cur].round, inRound = S.filter(s => s.round === round), got = inRound.filter(s => state.results[s.idx]).length;
     setTint(round);
-    $("#evTitle").textContent = state.title || "尾牙抽獎";
+    $("#evTitle").textContent = document.title = state.title || "2027聖誕大抽獎";
     $("#pRound").textContent = R[round].label;
     $("#pTitle").textContent = R[round].title;
     $("#pBar").style.width = (got / inRound.length * 100) + "%";
@@ -540,10 +662,10 @@ if (typeof module !== "undefined") module.exports = Core;
     } else {
       const g = S[cur], left = S.filter(s => s.group === g.group && !state.results[s.idx]).length;
       $("#pSub").textContent = round === 4 ? `下一份：${g.prize}` : `本組獎品：${g.prize}（剩 ${left} 份）`;
-      const n = Core.nextCount(state, S);
-      btn.textContent = n > 1 ? `投幣抽 ${n} 顆` : "投幣抽獎";
-      btn.disabled = phase !== "idle"; btn.classList.toggle("pulse", phase === "idle");
-      $("#pHint").textContent = "按空白鍵也可以抽獎";
+      const n = Core.nextCount(state, S), empty = !Core.pool(state, people).length && !(state.pending || []).length;
+      btn.textContent = empty ? "名單已抽完" : n > 1 ? `投幣抽 ${n} 顆` : "投幣抽獎";
+      btn.disabled = phase !== "idle" || empty; btn.classList.toggle("pulse", phase === "idle" && !empty);
+      $("#pHint").textContent = empty ? `名單上的人都已中獎，還有 ${S.length - cur} 份未抽。可到「⚙ 設定」增加名單後繼續。` : "按空白鍵也可以抽獎";
     }
     const list = $("#pList"); list.innerHTML = "";
     if (round === 4) {
@@ -575,49 +697,73 @@ if (typeof module !== "undefined") module.exports = Core;
     FX.confetti(60 + r * 20, capColors(r)); Sfx.fanfare(1);
   }
   function closeIntro() {
+    if (tabLocked) return;
     const S = slots(); state.introShown = S[Core.cursor(state, S)].round; save();
     $("#intro").classList.add("hidden"); phase = "idle"; renderPanel();
   }
 
   async function startDraw() {
+    if (tabLocked) return;
     if (phase !== "idle") return;
+    if (otherTabChanged()) { lockTab(); return; }
     const S = slots();
     if (Core.cursor(state, S) >= S.length) { showResults(); return; }
     Sfx.unlock();
     const picked = Core.draw(state, S, people);
-    if (!picked) { alert("名單裡已經沒有可以抽的人了！請到「設定」增加名單。"); return; }
-    save(); // result is fixed before the animation (refresh cannot re-roll)
+    if (!picked) { renderPanel(); return; }
+    if (!save()) return; // result is fixed before the animation (refresh cannot re-roll)
     phase = "animating"; renderPanel();
     await animMachine(picked.length, S[picked[0]].round);
     showReveal(picked, true);
   }
 
   async function animMachine(n, round) {
-    const coin = $("#coin"), slot = $("#coinSlot"), knob = $("#knob"), out = $("#outCap");
-    // 1. coin
+    const coin = $("#coin"), slot = $("#coinSlot"), knob = $("#knob"), out = $("#outCap"), flap = $("#m-flap");
+    // 1. coin: flies in face-on, turns edge-on, slides into the slot
+    const SX = 310, SY = 546; // slot top, machine coords
     slot.classList.add("glow");
-    await coin.animate([{ opacity: 0, transform: "translateY(-60px) rotateY(0)" }, { opacity: 1, transform: "translateY(60px) rotateY(360deg)", offset: .5 }, { opacity: 1, transform: "translateY(470px) rotateY(720deg) scaleX(.3)", offset: .92 }, { opacity: 0, transform: "translateY(480px) scaleX(.1)" }], { duration: T(900), easing: "ease-in" }).finished;
+    await coin.animate([
+      { opacity: 0, transform: `translate(${SX + 120}px, ${SY - 200}px) rotateY(0) scale(1.2)` },
+      { opacity: 1, transform: `translate(${SX}px, ${SY - 30}px) rotateY(0) scale(1)`, offset: .55 },
+      { opacity: 1, transform: `translate(${SX}px, ${SY - 10}px) rotateY(80deg)`, offset: .75 },
+      { opacity: 1, transform: `translate(${SX}px, ${SY + 30}px) rotateY(86deg)`, offset: .92 },
+      { opacity: 0, transform: `translate(${SX}px, ${SY + 40}px) rotateY(86deg)` }], { duration: T(1000), easing: "ease-in-out" }).finished;
     Sfx.coin(); slot.classList.remove("glow");
-    await wait(150);
-    // 2. crank + shake capsules
-    const d = 1700;
-    Sfx.crank(d);
-    const caps = [...$("#globe").children];
-    caps.forEach((c, i) => { const base = c.style.transform; c.animate([{ transform: base }, { transform: `${base} translate(${(i % 5 - 2) * 8}px, -${20 + (i * 7) % 30}px) rotate(40deg)` }, { transform: base }], { duration: T(340), iterations: Math.round(d / 340), delay: T((i * 23) % 120) }); });
-    await knob.animate([{ transform: "rotate(0)" }, { transform: "rotate(720deg)" }], { duration: T(d), easing: "cubic-bezier(.45,0,.55,1)" }).finished;
-    // 3. drop
-    out.style.setProperty("--c", R[round].color);
+    await wait(200);
+    // 2. turn the knob one full turn in 4 ratchet steps; capsules tumble
+    Caps.stir(true); Sfx.rattle(1700);
+    for (let i = 0; i < 4; i++) {
+      Sfx.click();
+      await knob.animate([{ transform: `rotate(${i * 90}deg)` }, { transform: `rotate(${i * 90 + 96}deg)`, offset: .85 }, { transform: `rotate(${(i + 1) * 90}deg)` }], { duration: T(330), easing: "cubic-bezier(.5,0,.4,1)", fill: "forwards" }).finished;
+      await wait(90);
+    }
+    knob.getAnimations().forEach(a => a.cancel());
+    Caps.stir(false);
+    // 3. capsule falls out of the window, rolls down the chute, hits the flap and lands in the tray
+    const cols = Caps.dispense(n);
+    await wait(500);
+    out.style.setProperty("--c", cols[0] || R[round].color);
     $("#outBadge").textContent = "×" + n; $("#outBadge").classList.toggle("hidden", n < 2);
-    Sfx.drop();
-    await out.animate([{ opacity: 1, transform: "translateY(-90px) rotate(0)" }, { opacity: 1, transform: "translateY(0) rotate(160deg)", offset: .55 }, { opacity: 1, transform: "translateY(-18px) rotate(200deg)", offset: .75 }, { opacity: 1, transform: "translateY(0) rotate(230deg)" }], { duration: T(700), easing: "ease-in", fill: "forwards" }).finished;
-    await wait(450);
+    flap.animate([{ transform: "rotateX(0)" }, { transform: "rotateX(-38deg)", offset: .35 }, { transform: "rotateX(10deg)", offset: .7 }, { transform: "rotateX(0)" }], { duration: T(700), delay: T(220), easing: "ease-out" });
+    setTimeout(() => Sfx.drop(), T(380));
+    await out.animate([
+      { opacity: 1, transform: "translate(-30px, -90px) rotate(0)" },
+      { opacity: 1, transform: "translate(0, 0) rotate(200deg)", offset: .5 },
+      { opacity: 1, transform: "translate(8px, -16px) rotate(250deg)", offset: .68 },
+      { opacity: 1, transform: "translate(12px, 0) rotate(290deg)", offset: .84 },
+      { opacity: 1, transform: "translate(14px, -4px) rotate(300deg)", offset: .92 },
+      { opacity: 1, transform: "translate(15px, 0) rotate(305deg)" }], { duration: T(900), easing: "ease-in", fill: "forwards" }).finished;
+    await wait(250);
+    // flap opens as if a hand reaches in to take the capsule
+    await flap.animate([{ transform: "rotateX(0)" }, { transform: "rotateX(-75deg)" }], { duration: T(300), easing: "ease-out", fill: "forwards" }).finished;
+    await wait(150);
+    setTimeout(() => flap.getAnimations().forEach(a => a.cancel()), T(700));
   }
 
   function fillCard(card, r, round) {
     card.querySelector(".c-prize").textContent = round === 4 ? r.prize : `${r.roundTitle} ${r.prize}`;
     card.querySelector(".c-name").textContent = r.name;
-    card.querySelector(".c-dept").textContent = r.dept || "";
-    card.querySelector(".c-tag").classList.toggle("hidden", !r.redraw);
+    card.querySelector(".c-dept").textContent = [r.dept, r.empId].filter(Boolean).join("｜");
   }
 
   function showReveal(idxs, fromMachine) {
@@ -629,11 +775,10 @@ if (typeof module !== "undefined") module.exports = Core;
     const c = R[round].color;
     idxs.forEach(i => {
       const it = document.createElement("div"); it.className = "item"; it.dataset.idx = i; it.style.setProperty("--c", c);
-      it.innerHTML = `<div class="rays"></div><div class="bigcap wait ${round >= 4 ? "glow" : ""}"><div class="half top"><div class="q">?</div></div><div class="half bot"></div></div>
-        <div class="card"><div class="c-tag hidden">補抽</div><div class="c-prize"></div><div class="c-name"></div><div class="c-dept"></div><button class="c-redraw">不在現場・補抽</button></div>`;
+      it.innerHTML = `<div class="rays"></div><div class="bigcap wait ${round >= 4 ? "glow" : ""}"><div class="half top"></div><div class="half bot"></div></div>
+        <div class="card"><div class="c-prize"></div><div class="c-name"></div><div class="c-dept"></div></div>`;
       it.querySelector(".rays").style.setProperty("--rc", round === 4 ? "#cfe3ff55" : round === 5 ? "#ffd43b55" : "#ffffff30");
       fillCard(it.querySelector(".card"), state.results[i], round);
-      it.querySelector(".c-redraw").addEventListener("click", e => { e.stopPropagation(); doRedraw(it, i, round); });
       it.querySelector(".bigcap").addEventListener("click", () => { if (phase === "capsule") openAll(); });
       row.appendChild(it);
     });
@@ -646,6 +791,7 @@ if (typeof module !== "undefined") module.exports = Core;
   }
 
   async function openAll() {
+    if (tabLocked) return;
     if (phase !== "capsule") return;
     phase = "opening"; $("#rvHint").textContent = "";
     const S = slots(), items = [...$("#rvRow").children], round = S[+items[0].dataset.idx].round;
@@ -678,6 +824,7 @@ if (typeof module !== "undefined") module.exports = Core;
   function openOne(item, round, isLast) {
     const cap = item.querySelector(".bigcap"), top = cap.querySelector(".top"), bot = cap.querySelector(".bot"), card = item.querySelector(".card"), rays = item.querySelector(".rays");
     cap.classList.remove("wait");
+    cap.style.pointerEvents = "none"; // flying shell halves stay in the DOM; keep them from covering the 下一顆 button
     const single = !item.parentElement.classList.contains("multi");
     top.animate([{ transform: "none", opacity: 1 }, { transform: "translate(-60px,-320px) rotate(-40deg)", opacity: 0 }], { duration: T(700), easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" });
     bot.animate([{ transform: "none", opacity: 1 }, { transform: "translate(60px,320px) rotate(30deg)", opacity: 0 }], { duration: T(700), easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" });
@@ -696,28 +843,12 @@ if (typeof module !== "undefined") module.exports = Core;
     if (isLast) Sfx.fanfare(round);
   }
 
-  async function doRedraw(item, idx, round) {
-    if (phase !== "revealed") return;
-    const r = state.results[idx];
-    if (!confirm(`確定「${r.name}」不在現場，取消資格並重新抽出這份獎品？`)) return;
-    const nr = Core.redraw(state, idx, people);
-    if (!nr) { alert("名單裡已經沒有可以補抽的人了！"); return; }
-    save();
-    phase = "opening";
-    const card = item.querySelector(".card");
-    await card.animate([{ transform: "translate(-50%,-50%) rotateY(0)" }, { transform: "translate(-50%,-50%) rotateY(90deg)" }], { duration: T(250), fill: "forwards" }).finished;
-    fillCard(card, nr, round);
-    Sfx.pop();
-    await card.animate([{ transform: "translate(-50%,-50%) rotateY(-90deg)" }, { transform: "translate(-50%,-50%) rotateY(0)" }], { duration: T(300), fill: "forwards" }).finished;
-    const box = item.getBoundingClientRect(), sb = stage.getBoundingClientRect(), k = sb.width / 1600;
-    FX.burst((box.left + box.width / 2 - sb.left) / k, (box.top + box.height / 2 - sb.top) / k, 40, capColors(round), "star", 12);
-    phase = "revealed";
-  }
-
   function next() {
+    if (tabLocked) return;
     if (phase !== "revealed") return;
-    Core.confirm(state); save();
+    Core.confirm(state); if (!save()) return;
     $("#reveal").classList.add("hidden");
+    Caps.refill(24);
     const S = slots();
     if (Core.cursor(state, S) >= S.length) { phase = "idle"; renderPanel(); showFinale(); return; }
     maybeIntro();
@@ -732,19 +863,13 @@ if (typeof module !== "undefined") module.exports = Core;
   function showResults() {
     const S = slots(), body = $("#resBody"); body.innerHTML = "";
     const tbl = document.createElement("table");
-    tbl.innerHTML = "<thead><tr><th>#</th><th>輪次</th><th>獎項</th><th>獎品</th><th>姓名</th><th>部門</th><th>工號</th><th>備註</th></tr></thead>";
+    tbl.innerHTML = "<thead><tr><th>#</th><th>輪次</th><th>獎項</th><th>獎品</th><th>工號</th><th>姓名</th><th>單位</th><th>備註</th></tr></thead>";
     const tb = document.createElement("tbody");
     S.forEach((s, i) => { const r = state.results[i]; if (!r) return; const tr = document.createElement("tr");
-      [i + 1, R[r.round].label, r.roundTitle, r.prize, r.name, r.dept, r.empId, r.redraw ? "補抽" : (state.pending || []).includes(i) ? "揭曉中" : ""].forEach(v => { const td = document.createElement("td"); td.textContent = v ?? ""; tr.appendChild(td); });
+      [i + 1, R[r.round].label, r.roundTitle, r.prize, r.empId, r.name, r.dept, (state.pending || []).includes(i) ? "揭曉中" : ""].forEach(v => { const td = document.createElement("td"); td.textContent = v ?? ""; tr.appendChild(td); });
       tb.appendChild(tr); });
     tbl.appendChild(tb); body.appendChild(tbl);
     if (!tb.children.length) body.insertAdjacentHTML("beforeend", "<p style='margin-top:20px;font-size:22px;color:#ffffff90'>尚未抽出任何獎項。</p>");
-    if (state.absent.length) {
-      const h = document.createElement("h3"); h.textContent = `未到現場（已取消資格）${state.absent.length} 人`; body.appendChild(h);
-      const t2 = document.createElement("table"); const b2 = document.createElement("tbody");
-      state.absent.forEach(a => { const tr = document.createElement("tr"); [R[a.round].label, a.roundTitle, a.prize, a.name, a.dept, a.empId].forEach(v => { const td = document.createElement("td"); td.textContent = v ?? ""; tr.appendChild(td); }); b2.appendChild(tr); });
-      t2.appendChild(b2); body.appendChild(t2);
-    }
     $("#results").classList.remove("hidden");
   }
   function exportCSV() {
@@ -761,7 +886,7 @@ if (typeof module !== "undefined") module.exports = Core;
     const dep = ["業務部", "財務部", "人資部", "研發部", "製造部", "品保部", "資訊部", "行銷部", "總務部", "採購部"];
     const out = [], used = new Set();
     for (let i = 0; out.length < n; i++) { const nm = sur[(i * 7) % sur.length] + giv[(i * 5 + Math.floor(i / sur.length)) % giv.length]; if (used.has(nm)) continue; used.add(nm); out.push(`E${String(out.length + 1).padStart(3, "0")},${nm},${dep[out.length % dep.length]}`); }
-    return "工號,姓名,部門\n" + out.join("\n");
+    return "工號,姓名,單位\n" + out.join("\n");
   }
 
   function renderSetup() {
@@ -787,7 +912,7 @@ if (typeof module !== "undefined") module.exports = Core;
     $("#setupMsg").textContent = p.length && p.length < total ? `提醒：名單 ${p.length} 人少於獎項 ${total} 份，抽到沒人時會停止。` : "";
   }
   function readSetup() {
-    state.title = $("#sTitle").value.trim() || "尾牙抽獎";
+    state.title = $("#sTitle").value.trim() || "2027聖誕大抽獎";
     state.peopleText = $("#sPeople").value;
     state.batch = $("#sBatch").checked; state.sound = $("#sSound").checked;
     state.prizes3c = [...$("#p3cInputs").querySelectorAll("input")].map((x, i) => x.value.trim() || `3C 好禮 ${i + 1}`);
@@ -795,12 +920,15 @@ if (typeof module !== "undefined") module.exports = Core;
     save();
   }
   function openSetup() {
+    if (tabLocked) return;
     if (!["idle", "intro", "finale", "setup"].includes(phase)) return;
     $("#intro").classList.add("hidden"); $("#finale").classList.add("hidden");
     phase = "setup"; renderSetup(); $("#setup").classList.remove("hidden");
   }
   function startFromSetup() {
+    if (tabLocked) return;
     readSetup();
+    if (tabLocked) return;
     if (!people.length) { $("#setupMsg").textContent = "請先輸入參加名單。"; return; }
     Sfx.unlock();
     state.started = true; save();
@@ -832,17 +960,52 @@ if (typeof module !== "undefined") module.exports = Core;
   $("#tSound").addEventListener("click", () => { state.sound = !state.sound; save(); updateSoundBtn(); Sfx.unlock(); });
   $("#tFull").addEventListener("click", () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); });
   $("#sPeople").addEventListener("input", updateCount);
+  $("#sDemo30").addEventListener("click", () => { if ($("#sPeople").value.trim() && !confirm("要用預設 30 人名單取代目前的名單嗎？")) return; $("#sPeople").value = demoNames(30); updateCount(); });
   $("#sDemo").addEventListener("click", () => { if ($("#sPeople").value.trim() && !confirm("要用測試名單取代目前的名單嗎？")) return; $("#sPeople").value = demoNames(100); updateCount(); });
   $("#sImport").addEventListener("click", () => $("#sFile").click());
   $("#sFile").addEventListener("change", e => { const f = e.target.files[0]; if (f) readFile(f); e.target.value = ""; });
   $("#sStart").addEventListener("click", startFromSetup);
   $("#sReset").addEventListener("click", () => {
     if (!confirm("確定要清除所有抽獎結果嗎？（名單與設定會保留，此動作無法復原）")) return;
-    Object.assign(state, { results: {}, absent: [], pending: null, introShown: 0, started: false }); save(); renderSetup();
+    Object.assign(state, { results: {}, pending: null, introShown: 0, started: false }); save(); renderSetup();
   });
+
+  // ---------- auto draw (toggle with A) ----------
+  const Auto = (() => {
+    let on = false, last = null, since = 0;
+    const HOLD = { intro: 2500, idle: 800, capsule: 1200 };
+    function set(v) {
+      on = v; last = null;
+      $("#tAuto").classList.toggle("on", on); $("#tAuto").textContent = on ? "⏸ 自動中 (A)" : "▶ 自動 (A)";
+      $("#autoBadge").classList.toggle("hidden", !on);
+      if (on) Sfx.unlock();
+    }
+    setInterval(() => {
+      if (!on) return;
+      if (phase !== last) { last = phase; since = Date.now(); }
+      const el = (Date.now() - since) * SPEED;
+      if (phase === "setup" || phase === "finale" || tabLocked) { set(false); return; }
+      if (!$("#results").classList.contains("hidden")) { since = Date.now(); return; } // paused while the list is open
+      if (phase === "intro" && el > HOLD.intro) closeIntro();
+      else if (phase === "idle" && el > HOLD.idle) {
+        const S = slots(), cur = Core.cursor(state, S);
+        if (cur >= S.length || !Core.pool(state, people).length) { set(false); return; }
+        startDraw();
+      }
+      else if (phase === "capsule" && el > HOLD.capsule) openAll();
+      else if (phase === "revealed") {
+        const p = state.pending || [], r = p.length ? slots()[p[0]].round : 1;
+        if (el > (r === 5 ? 5000 : 3000)) next();
+      }
+    }, 150);
+    return { toggle: () => set(!on), get on() { return on; } };
+  })();
+  $("#tAuto").addEventListener("click", e => { e.currentTarget.blur(); if (phase !== "setup") Auto.toggle(); });
 
   addEventListener("keydown", e => {
     if (e.target.matches("input, textarea")) return;
+    if (tabLocked) return;
+    if (e.code === "KeyA" && !e.repeat && phase !== "setup") { e.preventDefault(); Auto.toggle(); return; }
     if (e.code !== "Space" && e.code !== "Enter") return;
     if (!$("#results").classList.contains("hidden")) return;
     e.preventDefault();
@@ -858,7 +1021,7 @@ if (typeof module !== "undefined") module.exports = Core;
   renderSetup();
   if (state.started) startFromSetup();
 
-  window.__app = { get state() { return state; }, get phase() { return phase; }, slots, people: () => people };
+  window.__app = { get state() { return state; }, get phase() { return phase; }, slots, people: () => people, demoNames, get auto() { return Auto.on; }, get locked() { return tabLocked; } };
 })();
 </script>
 </body>
