@@ -30,6 +30,7 @@ async function ev(expr) { const r = await send("Runtime.evaluate", { expression:
 async function shot(name) { const r = await send("Page.captureScreenshot", { format: "png" }); fs.writeFileSync(path.join(shots, name + ".png"), Buffer.from(r.result.data, "base64")); }
 const space = async () => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, code: "Space", key: " ", windowsVirtualKeyCode: 32 }); };
 const phase = () => ev("window.__app.phase");
+const keyA = async () => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, code: "KeyA", key: "a", windowsVirtualKeyCode: 65 }); };
 async function until(fn, ms = 15000) { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(40); } return false; }
 async function load(url = pageUrl) { await send("Page.navigate", { url }); await until(() => ev("!!window.__app").catch(() => false)); }
 
@@ -133,6 +134,22 @@ try {
   const s3 = await ev(`(() => { const rs = Object.values(window.__app.state.results), b = document.querySelector("#btnDraw"); return { n: rs.length, uniq: new Set(rs.map(r => r.key)).size, ph: window.__app.phase, dis: b.disabled, txt: b.textContent }; })()`);
   check(s3.n === 30 && s3.uniq === 30 && s3.ph === "idle" && s3.dis && s3.txt === "名單已抽完", `C: 30 people → 30 prizes, then draw button stops (${JSON.stringify(s3)})`);
   await shot("C-exhausted");
+
+  // ---- run 4: auto mode via the A key ----
+  await ev("document.querySelector('#tSetup').click(); window.confirm = () => true; document.querySelector('#sReset').click(); document.querySelector('#sDemo').click(); document.querySelector('#sBatch').checked = true; document.querySelector('#sStart').click(); true");
+  await keyA();
+  check(await ev("window.__app.auto"), "D: pressing A turns auto on");
+  await until(async () => (await phase()) === "animating", 20000); await shot("D-auto-running");
+  await keyA();
+  check(!(await ev("window.__app.auto")), "D: pressing A again turns auto off");
+  await until(async () => (await phase()) === "capsule", 20000); await sleep(1500);
+  check((await phase()) === "capsule", "D: with auto off the capsule waits for the host");
+  await keyA();
+  const tAuto = Date.now();
+  const finished = await until(async () => (await phase()) === "finale", 600000) && await until(async () => !(await ev("window.__app.auto")), 2000);
+  const s4 = await ev(`(() => { const rs = Object.values(window.__app.state.results); return { n: rs.length, uniq: new Set(rs.map(r => r.key)).size, auto: window.__app.auto }; })()`);
+  check(finished && s4.n === 83 && s4.uniq === 83 && !s4.auto, `D: auto runs all rounds to the finale and switches itself off (${JSON.stringify(s4)}, ${Math.round((Date.now() - tAuto) / 1000)}s)`);
+  await shot("D-auto-finale");
 
   const errs = events.filter(e => e.method === "Runtime.exceptionThrown").map(e => e.params.exceptionDetails.exception?.description || e.params.exceptionDetails.text);
   check(errs.length === 0, `no JS exceptions ${errs.length ? JSON.stringify(errs) : ""}`);

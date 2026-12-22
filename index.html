@@ -30,6 +30,9 @@
   #tools { margin-left: auto; display: flex; gap: 10px; }
   #tools button { background: #ffffff14; color: #fff; font-size: 17px; padding: 8px 16px; border-radius: 999px; border: 1px solid #ffffff22; }
   #tools button:hover { background: #ffffff2a; }
+  #tools button.on { background: linear-gradient(#ffe066, #f59f00); color: #7a1515; border-color: transparent; font-weight: 900; animation: pulse 1.6s ease-in-out infinite; }
+  #autoBadge { position: absolute; right: 40px; bottom: 26px; z-index: 35; background: #000a; border: 2px solid #ffd43b; color: #ffe066; font-size: 20px; font-weight: 900; padding: 8px 18px; border-radius: 999px; pointer-events: none; }
+  #autoBadge i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #ff6b6b; margin-right: 10px; animation: blink 1s infinite; }
 
   /* ---------- machine ---------- */
   /* Japanese-style square capsule-toy cabinet */
@@ -230,6 +233,7 @@
   <div id="topbar">
     <div id="evTitle">尾牙抽獎</div>
     <div id="tools">
+      <button id="tAuto">▶ 自動 (A)</button>
       <button id="tSound">🔊 音效</button>
       <button id="tList">📋 得獎名單</button>
       <button id="tSetup">⚙ 設定</button>
@@ -331,6 +335,7 @@
     </div>
   </div>
 
+  <div id="autoBadge" class="hidden"><i></i>自動抽獎中・按 A 停止</div>
   <canvas id="fx" width="1600" height="900"></canvas>
 </div>
 
@@ -931,8 +936,41 @@ if (typeof module !== "undefined") module.exports = Core;
     Object.assign(state, { results: {}, pending: null, introShown: 0, started: false }); save(); renderSetup();
   });
 
+  // ---------- auto draw (toggle with A) ----------
+  const Auto = (() => {
+    let on = false, last = null, since = 0;
+    const HOLD = { intro: 2500, idle: 800, capsule: 1200 };
+    function set(v) {
+      on = v; last = null;
+      $("#tAuto").classList.toggle("on", on); $("#tAuto").textContent = on ? "⏸ 自動中 (A)" : "▶ 自動 (A)";
+      $("#autoBadge").classList.toggle("hidden", !on);
+      if (on) Sfx.unlock();
+    }
+    setInterval(() => {
+      if (!on) return;
+      if (phase !== last) { last = phase; since = Date.now(); }
+      const el = (Date.now() - since) * SPEED;
+      if (phase === "setup" || phase === "finale") { set(false); return; }
+      if (!$("#results").classList.contains("hidden")) { since = Date.now(); return; } // paused while the list is open
+      if (phase === "intro" && el > HOLD.intro) closeIntro();
+      else if (phase === "idle" && el > HOLD.idle) {
+        const S = slots(), cur = Core.cursor(state, S);
+        if (cur >= S.length || !Core.pool(state, people).length) { set(false); return; }
+        startDraw();
+      }
+      else if (phase === "capsule" && el > HOLD.capsule) openAll();
+      else if (phase === "revealed") {
+        const p = state.pending || [], r = p.length ? slots()[p[0]].round : 1;
+        if (el > (r === 5 ? 5000 : 3000)) next();
+      }
+    }, 150);
+    return { toggle: () => set(!on), get on() { return on; } };
+  })();
+  $("#tAuto").addEventListener("click", e => { e.currentTarget.blur(); if (phase !== "setup") Auto.toggle(); });
+
   addEventListener("keydown", e => {
     if (e.target.matches("input, textarea")) return;
+    if (e.code === "KeyA" && !e.repeat && phase !== "setup") { e.preventDefault(); Auto.toggle(); return; }
     if (e.code !== "Space" && e.code !== "Enter") return;
     if (!$("#results").classList.contains("hidden")) return;
     e.preventDefault();
@@ -948,7 +986,7 @@ if (typeof module !== "undefined") module.exports = Core;
   renderSetup();
   if (state.started) startFromSetup();
 
-  window.__app = { get state() { return state; }, get phase() { return phase; }, slots, people: () => people, demoNames };
+  window.__app = { get state() { return state; }, get phase() { return phase; }, slots, people: () => people, demoNames, get auto() { return Auto.on; } };
 })();
 </script>
 </body>
