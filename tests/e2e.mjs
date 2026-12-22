@@ -22,7 +22,7 @@ const check = (cond, msg) => { (cond ? ok : fail).push(msg); console.log((cond ?
 let ws, seq = 0; const waiters = new Map(), events = [];
 async function connect() {
   for (let i = 0; i < 50; i++) { try { const l = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); const p = l.find(t => t.type === "page"); if (p) { ws = new WebSocket(p.webSocketDebuggerUrl); break; } } catch {} await sleep(200); }
-  await new Promise(r => ws.addEventListener("open", r));
+  if (ws.readyState !== 1) await new Promise(r => ws.addEventListener("open", r)); // it may already be open after the retry sleep
   ws.addEventListener("message", e => { const m = JSON.parse(e.data); if (m.id && waiters.has(m.id)) { waiters.get(m.id)(m); waiters.delete(m.id); } else events.push(m); });
 }
 const send = (method, params = {}) => new Promise(r => { const id = ++seq; waiters.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
@@ -42,12 +42,15 @@ async function clickSel(sel) {
   return r;
 }
 
-async function runAll({ tag, reloadAtDraw, mouse }) {
+async function runAll({ tag, reloadAtDraw, mouse, expectFinale = true }) {
   const seenIntro = new Set(), seenCap = new Set(), seenRev = new Set(); let draws = 0, reloaded = false, nextOk = 0, nextBad = [], capOk = 0, capBad = [];
-  for (let guard = 0; guard < 3000; guard++) {
+  // time limit, not an iteration cap: a full run takes ~2500 iterations, so a count cap can cut it short
+  const deadline = Date.now() + 600000; let steps = 0, reachedFinale = false;
+  while (Date.now() < deadline) {
+    steps++;
     const ph = await phase();
     const st = await ev("(() => { const a = window.__app, S = a.slots(); let c = 0; while (c < S.length && a.state.results[c]) c++; const p = a.state.pending; return { cur: c, round: S[Math.min(c, S.length - 1)].round, pr: p && p.length ? S[p[0]].round : 0, n: p ? p.length : 0 }; })()");
-    if (ph === "finale") break;
+    if (ph === "finale") { reachedFinale = true; break; }
     if (ph === "intro") { if (!seenIntro.has(st.round)) { seenIntro.add(st.round); await sleep(300); await shot(`${tag}-r${st.round}-0-intro`); } await space(); }
     else if (ph === "idle") { if (await ev("document.querySelector('#btnDraw').disabled")) break; if (draws === 0 || draws === 1) await shot(`${tag}-idle-${draws}`);
       if (mouse) await clickSel("#btnDraw"); else await space(); draws++;
@@ -81,6 +84,10 @@ async function runAll({ tag, reloadAtDraw, mouse }) {
     check(nextBad.length === 0 && nextOk > 0, `${tag}: clicking 下一顆 advances (${nextOk} ok${nextBad.length ? ", blocked by: " + [...new Set(nextBad)].join("/") : ""})`);
   }
   await sleep(1200); await shot(`${tag}-finale`);
+  if (expectFinale) {
+    const f = await ev(`({ ph: window.__app.phase, fin: !document.querySelector("#finale").classList.contains("hidden"), rv: !document.querySelector("#reveal").classList.contains("hidden"), pending: window.__app.state.pending })`);
+    check(reachedFinale && f.ph === "finale" && f.fin && !f.rv && !f.pending, `${tag}: reaches the finale with no capsule left on screen (${steps} steps, ${JSON.stringify(f)})`);
+  }
   return draws;
 }
 
@@ -139,7 +146,7 @@ try {
   // ---- run 3: 30 people, list runs out before prizes do ----
   await ev("document.querySelector('#btnResClose').click(); document.querySelector('#finale').classList.add('hidden'); true");
   await ev("document.querySelector('#tSetup').click(); window.confirm = () => true; document.querySelector('#sReset').click(); document.querySelector('#sDemo30').click(); document.querySelector('#sStart').click(); true");
-  await runAll({ tag: "C" });
+  await runAll({ tag: "C", expectFinale: false });
   const s3 = await ev(`(() => { const rs = Object.values(window.__app.state.results), b = document.querySelector("#btnDraw"); return { n: rs.length, uniq: new Set(rs.map(r => r.key)).size, ph: window.__app.phase, dis: b.disabled, txt: b.textContent }; })()`);
   check(s3.n === 30 && s3.uniq === 30 && s3.ph === "idle" && s3.dis && s3.txt === "名單已抽完", `C: 30 people → 30 prizes, then draw button stops (${JSON.stringify(s3)})`);
   await shot("C-exhausted");

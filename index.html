@@ -302,7 +302,7 @@
   </div>
 
   <div id="setup">
-    <h1>⚙ 抽獎設定 <small>設定會自動儲存在這台電腦的瀏覽器裡</small><small id="appVersion" style="margin-left:auto">v1.0.0</small></h1>
+    <h1>⚙ 抽獎設定 <small>設定會自動儲存在這台電腦的瀏覽器裡</small><small id="appVersion" style="margin-left:auto">v1.1.0</small></h1>
     <div>
       <label class="l">活動標題</label>
       <input type="text" id="sTitle">
@@ -612,8 +612,9 @@ if (typeof module !== "undefined") module.exports = Core;
 
   // ---------- panel ----------
   function renderPanel() {
-    const S = slots(), cur = Core.cursor(state, S), done = cur >= S.length;
-    const round = done ? 5 : S[cur].round, inRound = S.filter(s => s.round === round), got = inRound.filter(s => state.results[s.idx]).length;
+    // the last draw counts toward the cursor while it is still animating: not done until it is confirmed
+    const S = slots(), cur = Core.cursor(state, S), pend = state.pending || [], done = cur >= S.length && !pend.length;
+    const round = pend.length ? S[pend[0]].round : done ? 5 : S[cur].round, inRound = S.filter(s => s.round === round), got = inRound.filter(s => state.results[s.idx]).length;
     setTint(round);
     $("#evTitle").textContent = document.title = state.title || "2027聖誕大抽獎";
     $("#pRound").textContent = R[round].label;
@@ -625,7 +626,7 @@ if (typeof module !== "undefined") module.exports = Core;
       $("#pSub").textContent = "全部獎項已抽完 🎉";
       btn.textContent = "查看得獎名單"; btn.disabled = false; btn.classList.remove("pulse"); $("#pHint").textContent = "";
     } else {
-      const g = S[cur], left = S.filter(s => s.group === g.group && !state.results[s.idx]).length;
+      const g = pend.length ? S[pend[0]] : S[cur], left = S.filter(s => s.group === g.group && !state.results[s.idx]).length;
       $("#pSub").textContent = round === 4 ? `下一份：${g.prize}` : `本組獎品：${g.prize}（剩 ${left} 份）`;
       const n = Core.nextCount(state, S), empty = !Core.pool(state, people).length && !(state.pending || []).length;
       btn.textContent = empty ? "名單已抽完" : n > 1 ? `投幣抽 ${n} 顆` : "投幣抽獎";
@@ -825,7 +826,8 @@ if (typeof module !== "undefined") module.exports = Core;
     tbl.innerHTML = "<thead><tr><th>#</th><th>輪次</th><th>獎項</th><th>獎品</th><th>工號</th><th>姓名</th><th>單位</th><th>備註</th></tr></thead>";
     const tb = document.createElement("tbody");
     S.forEach((s, i) => { const r = state.results[i]; if (!r) return; const tr = document.createElement("tr");
-      [i + 1, R[r.round].label, r.roundTitle, r.prize, r.empId, r.name, r.dept, (state.pending || []).includes(i) ? "揭曉中" : ""].forEach(v => { const td = document.createElement("td"); td.textContent = v ?? ""; tr.appendChild(td); });
+      const hide = (state.pending || []).includes(i); // not revealed yet: never spoil the winner in the list
+      [i + 1, R[r.round].label, r.roundTitle, r.prize, hide ? "" : r.empId, hide ? "（揭曉中）" : r.name, hide ? "" : r.dept, hide ? "揭曉中" : ""].forEach(v => { const td = document.createElement("td"); td.textContent = v ?? ""; tr.appendChild(td); });
       tb.appendChild(tr); });
     tbl.appendChild(tb); body.appendChild(tbl);
     if (!tb.children.length) body.insertAdjacentHTML("beforeend", "<p style='margin-top:20px;font-size:22px;color:#ffffff90'>尚未抽出任何獎項。</p>");
@@ -904,7 +906,7 @@ if (typeof module !== "undefined") module.exports = Core;
 
 
   // ---------- events ----------
-  $("#btnDraw").addEventListener("click", () => { if (Core.cursor(state, slots()) >= slots().length) showResults(); else startDraw(); });
+  $("#btnDraw").addEventListener("click", () => { if (Core.cursor(state, slots()) >= slots().length && !(state.pending || []).length) showResults(); else startDraw(); });
   $("#btnNext").addEventListener("click", next);
   $("#reveal").addEventListener("click", e => { if (phase === "capsule" && !e.target.closest("button")) openAll(); });
   $("#intro").addEventListener("click", () => { if (phase === "intro") closeIntro(); });
