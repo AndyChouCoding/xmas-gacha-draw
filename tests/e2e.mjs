@@ -7,7 +7,8 @@ import os from "node:os";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const pageUrl = "file://" + path.join(here, "..", "index.html") + "?speed=6";
+const fileUrl = "file://" + path.join(here, "..", "index.html");
+const pageUrl = fileUrl + "?speed=6";
 const shots = process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), "gacha-shots-"));
 fs.mkdirSync(shots, { recursive: true });
 const CHROME = process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -29,17 +30,27 @@ async function ev(expr) { const r = await send("Runtime.evaluate", { expression:
 async function shot(name) { const r = await send("Page.captureScreenshot", { format: "png" }); fs.writeFileSync(path.join(shots, name + ".png"), Buffer.from(r.result.data, "base64")); }
 const space = async () => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, code: "Space", key: " ", windowsVirtualKeyCode: 32 }); };
 const phase = () => ev("window.__app.phase");
+const keyA = async () => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, code: "KeyA", key: "a", windowsVirtualKeyCode: 65 }); };
 async function until(fn, ms = 15000) { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(40); } return false; }
-async function load() { await send("Page.navigate", { url: pageUrl }); await until(() => ev("!!window.__app").catch(() => false)); }
+async function load(url = pageUrl) { await send("Page.navigate", { url }); await until(() => ev("!!window.__app").catch(() => false)); }
 
-async function runAll({ tag, redrawAtRound, reloadAtDraw }) {
-  const seenIntro = new Set(), seenCap = new Set(), seenRev = new Set(); let draws = 0, redrawn = false, reloaded = false;
+// real mouse click at the centre of the element; true only if the element is actually on top there
+async function clickSel(sel) {
+  const r = await ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, top = document.elementFromPoint(x, y); return { x, y, hit: !!top && (top === e || e.contains(top)), top: top ? top.className || top.id || top.tagName : "" }; })()`);
+  if (!r) return { hit: false, top: "missing" };
+  for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: r.x, y: r.y, button: "left", clickCount: 1 });
+  return r;
+}
+
+async function runAll({ tag, reloadAtDraw, mouse }) {
+  const seenIntro = new Set(), seenCap = new Set(), seenRev = new Set(); let draws = 0, reloaded = false, nextOk = 0, nextBad = [], capOk = 0, capBad = [];
   for (let guard = 0; guard < 3000; guard++) {
     const ph = await phase();
     const st = await ev("(() => { const a = window.__app, S = a.slots(); let c = 0; while (c < S.length && a.state.results[c]) c++; const p = a.state.pending; return { cur: c, round: S[Math.min(c, S.length - 1)].round, pr: p && p.length ? S[p[0]].round : 0, n: p ? p.length : 0 }; })()");
     if (ph === "finale") break;
     if (ph === "intro") { if (!seenIntro.has(st.round)) { seenIntro.add(st.round); await sleep(300); await shot(`${tag}-r${st.round}-0-intro`); } await space(); }
-    else if (ph === "idle") { if (draws === 0 || draws === 1) await shot(`${tag}-idle-${draws}`); await space(); draws++;
+    else if (ph === "idle") { if (await ev("document.querySelector('#btnDraw').disabled")) break; if (draws === 0 || draws === 1) await shot(`${tag}-idle-${draws}`);
+      if (mouse) await clickSel("#btnDraw"); else await space(); draws++;
       if (draws === 1) { await sleep(900 / 6 + 300); await shot(`${tag}-animating`); } }
     else if (ph === "capsule") {
       if (reloadAtDraw && draws === reloadAtDraw && !reloaded) {
@@ -53,23 +64,21 @@ async function runAll({ tag, redrawAtRound, reloadAtDraw }) {
         check(before === after && shown === names, `${tag}: refresh during reveal keeps the same drawn winner (${names})`);
         continue;
       }
+      if (!seenCap.has(st.pr)) check(await ev("[...document.querySelectorAll('#rvRow .bigcap')].every(c => !c.textContent.includes('?') && !c.querySelector('.q'))"), `${tag}: round ${st.pr} capsule shows no question mark`);
       if (!seenCap.has(st.pr)) { seenCap.add(st.pr); await sleep(700); await shot(`${tag}-r${st.pr}-1-capsule`); }
-      await space();
+      if (mouse) { await sleep(700); const r = await clickSel("#rvRow .bigcap"); await sleep(80); if ((await phase()) !== "capsule") capOk++; else { capBad.push(r.top); await space(); } }
+      else await space();
     }
     else if (ph === "revealed") {
       if (!seenRev.has(st.pr)) { seenRev.add(st.pr); await sleep(250); await shot(`${tag}-r${st.pr}-2-revealed`); }
-      if (redrawAtRound && st.pr === redrawAtRound && !redrawn) {
-        redrawn = true;
-        const old = await ev("window.__app.state.results[window.__app.state.pending[0]].name");
-        await ev("window.confirm = () => true; document.querySelector('#rvRow .c-redraw').click(); true");
-        await until(async () => (await phase()) === "revealed" && (await ev("document.querySelector('#rvRow .c-tag:not(.hidden)') !== null")));
-        const nw = await ev("document.querySelector('#rvRow .c-name').textContent");
-        await sleep(200); await shot(`${tag}-r${st.pr}-3-redraw`);
-        check(nw && nw !== old, `${tag}: redraw replaces ${old} with ${nw}`);
-      }
-      await space();
+      if (mouse) { const r = await clickSel("#btnNext"); await sleep(80); if ((await phase()) !== "revealed") nextOk++; else { nextBad.push(r.top); await space(); } }
+      else await space();
     }
     else await sleep(40);
+  }
+  if (mouse) {
+    check(capBad.length === 0 && capOk > 0, `${tag}: clicking the capsule opens it (${capOk} ok${capBad.length ? ", blocked by: " + [...new Set(capBad)].join("/") : ""})`);
+    check(nextBad.length === 0 && nextOk > 0, `${tag}: clicking 下一顆 advances (${nextOk} ok${nextBad.length ? ", blocked by: " + [...new Set(nextBad)].join("/") : ""})`);
   }
   await sleep(1200); await shot(`${tag}-finale`);
   return draws;
@@ -80,30 +89,74 @@ try {
   await send("Page.enable"); await send("Runtime.enable"); await send("Network.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
   await load(); await ev("localStorage.clear(); true"); await load();
-  await ev("document.querySelector('#sDemo').click(); true");
+  const pre = await ev("document.querySelector('#peopleCount').textContent");
+  check(pre.startsWith("共 30 人"), `first visit preloads 30 people (${pre})`);
+  await shot("00-setup-30");
+  check(await ev("document.querySelector('#sTitle').value === '2027聖誕大抽獎' && document.title === '2027聖誕大抽獎'"), "default title is 2027聖誕大抽獎");
+  await ev("localStorage.setItem('gashapon-draw-v1', JSON.stringify({ v: 1, title: '2027 尾牙抽獎', peopleText: '王一' })); true"); await load();
+  check(await ev("document.querySelector('#sTitle').value === '2027聖誕大抽獎'"), "old saved default title is migrated to 2027聖誕大抽獎");
+  await ev("localStorage.clear(); true"); await load();
+
+  // ---- visual pass at real speed: machine sequence ----
+  await load(fileUrl);
+  await ev("document.querySelector('#sStart').click(); true");
+  await until(async () => (await phase()) === "intro"); await space();
+  await until(async () => (await phase()) === "idle"); await sleep(1500); await shot("M-0-idle");
+  const t0 = Date.now(); await space();
+  for (const [ms, nm] of [[550, "M-1-coin"], [1900, "M-2-crank"], [3500, "M-3-drop"], [4600, "M-4-flap"]]) { await sleep(Math.max(0, ms - (Date.now() - t0))); await shot(nm); }
+  await until(async () => (await phase()) === "capsule");
+  await ev("localStorage.clear(); true"); await load();
+
+  await ev("window.confirm = () => true; document.querySelector('#sDemo').click(); true");
   await sleep(200); await shot("00-setup");
 
-  // ---- run 1: single mode with one redraw and one refresh ----
+  // ---- run 1: single mode, driven by real mouse clicks, with one refresh ----
   await ev("document.querySelector('#sStart').click(); true");
-  const draws1 = await runAll({ tag: "A", redrawAtRound: 2, reloadAtDraw: 5 });
+  const draws1 = await runAll({ tag: "A", reloadAtDraw: 5, mouse: true });
   const s1 = await ev(`(() => { const a = window.__app, S = a.slots(), st = a.state, rs = Object.values(st.results);
     const per = [1,2,3,4,5].map(r => rs.filter(x => x.round === r).length);
-    return { n: rs.length, uniq: new Set(rs.map(r => r.key)).size, per, absent: st.absent.map(x => x.key), clash: rs.some(r => st.absent.some(a => a.key === r.key)),
+    return { n: rs.length, uniq: new Set(rs.map(r => r.key)).size, per,
       prizeOk: S.every((s, i) => st.results[i] && st.results[i].prize === s.prize), pending: st.pending, csvLines: Core.csv(st, S).split("\\r\\n").length }; })()`);
   check(draws1 === 83, `A: 83 draws in single mode (got ${draws1})`);
   check(s1.n === 83 && s1.uniq === 83, `A: 83 results, all unique people (${s1.uniq})`);
   check(JSON.stringify(s1.per) === "[40,10,20,10,3]", `A: per-round counts ${JSON.stringify(s1.per)}`);
-  check(s1.absent.length === 1 && !s1.clash, `A: 1 absent person, never a winner`);
   check(s1.prizeOk, "A: every slot's prize matches the configured order");
-  check(s1.csvLines === 1 + 83 + 4, `A: CSV has header + 83 rows + absent section (${s1.csvLines} lines)`);
+  check(s1.csvLines === 1 + 83, `A: CSV has header + 83 rows (${s1.csvLines} lines)`);
+  check(await ev("!document.querySelector('.c-redraw') && !document.body.innerHTML.includes('補抽')"), "A: no redraw button or 補抽 text remains on the page");
   await ev("document.querySelector('#btnFinaleList').click(); true"); await sleep(300); await shot("A-results");
+  const hdr = await ev("[...document.querySelectorAll('#resBody th')].map(t => t.textContent).join(',') + '|' + Core.csv(window.__app.state, window.__app.slots()).split('\\r\\n')[0]");
+  check(hdr === "#,輪次,獎項,獎品,工號,姓名,單位,備註|序號,輪次,獎項,獎品,工號,姓名,單位,時間", `A: results table and CSV use 工號/姓名/單位 (${hdr})`);
 
   // ---- run 2: batch mode ----
   await ev("document.querySelector('#btnResClose').click(); document.querySelector('#tSetup').click(); window.confirm = () => true; document.querySelector('#sReset').click(); document.querySelector('#sBatch').checked = true; document.querySelector('#sStart').click(); true");
-  const draws2 = await runAll({ tag: "B" });
+  const draws2 = await runAll({ tag: "B", mouse: true });
   const s2 = await ev(`(() => { const rs = Object.values(window.__app.state.results); return { n: rs.length, uniq: new Set(rs.map(r => r.key)).size }; })()`);
   check(draws2 === 8 + 10 + 4 + 10 + 3, `B: batch mode needs 35 draws (got ${draws2})`);
   check(s2.n === 83 && s2.uniq === 83, `B: 83 unique winners in batch mode`);
+
+  // ---- run 3: 30 people, list runs out before prizes do ----
+  await ev("document.querySelector('#btnResClose').click(); document.querySelector('#finale').classList.add('hidden'); true");
+  await ev("document.querySelector('#tSetup').click(); window.confirm = () => true; document.querySelector('#sReset').click(); document.querySelector('#sDemo30').click(); document.querySelector('#sStart').click(); true");
+  await runAll({ tag: "C" });
+  const s3 = await ev(`(() => { const rs = Object.values(window.__app.state.results), b = document.querySelector("#btnDraw"); return { n: rs.length, uniq: new Set(rs.map(r => r.key)).size, ph: window.__app.phase, dis: b.disabled, txt: b.textContent }; })()`);
+  check(s3.n === 30 && s3.uniq === 30 && s3.ph === "idle" && s3.dis && s3.txt === "名單已抽完", `C: 30 people → 30 prizes, then draw button stops (${JSON.stringify(s3)})`);
+  await shot("C-exhausted");
+
+  // ---- run 4: auto mode via the A key ----
+  await ev("document.querySelector('#tSetup').click(); window.confirm = () => true; document.querySelector('#sReset').click(); document.querySelector('#sDemo').click(); document.querySelector('#sBatch').checked = true; document.querySelector('#sStart').click(); true");
+  await keyA();
+  check(await ev("window.__app.auto"), "D: pressing A turns auto on");
+  await until(async () => (await phase()) === "animating", 20000); await shot("D-auto-running");
+  await keyA();
+  check(!(await ev("window.__app.auto")), "D: pressing A again turns auto off");
+  await until(async () => (await phase()) === "capsule", 20000); await sleep(1500);
+  check((await phase()) === "capsule", "D: with auto off the capsule waits for the host");
+  await keyA();
+  const tAuto = Date.now();
+  const finished = await until(async () => (await phase()) === "finale", 600000) && await until(async () => !(await ev("window.__app.auto")), 2000);
+  const s4 = await ev(`(() => { const rs = Object.values(window.__app.state.results); return { n: rs.length, uniq: new Set(rs.map(r => r.key)).size, auto: window.__app.auto }; })()`);
+  check(finished && s4.n === 83 && s4.uniq === 83 && !s4.auto, `D: auto runs all rounds to the finale and switches itself off (${JSON.stringify(s4)}, ${Math.round((Date.now() - tAuto) / 1000)}s)`);
+  await shot("D-auto-finale");
 
   const errs = events.filter(e => e.method === "Runtime.exceptionThrown").map(e => e.params.exceptionDetails.exception?.description || e.params.exceptionDetails.text);
   check(errs.length === 0, `no JS exceptions ${errs.length ? JSON.stringify(errs) : ""}`);
