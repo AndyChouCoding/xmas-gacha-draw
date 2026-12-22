@@ -64,6 +64,7 @@ async function runAll({ tag, reloadAtDraw, mouse }) {
         check(before === after && shown === names, `${tag}: refresh during reveal keeps the same drawn winner (${names})`);
         continue;
       }
+      if (!seenCap.has(st.pr)) check(await ev("[...document.querySelectorAll('#rvRow .bigcap')].every(c => !c.textContent.includes('?') && !c.querySelector('.q'))"), `${tag}: round ${st.pr} capsule shows no question mark`);
       if (!seenCap.has(st.pr)) { seenCap.add(st.pr); await sleep(700); await shot(`${tag}-r${st.pr}-1-capsule`); }
       if (mouse) { await sleep(700); const r = await clickSel("#rvRow .bigcap"); await sleep(80); if ((await phase()) !== "capsule") capOk++; else { capBad.push(r.top); await space(); } }
       else await space();
@@ -91,6 +92,10 @@ try {
   const pre = await ev("document.querySelector('#peopleCount').textContent");
   check(pre.startsWith("共 30 人"), `first visit preloads 30 people (${pre})`);
   await shot("00-setup-30");
+  check(await ev("document.querySelector('#sTitle').value === '2027聖誕大抽獎' && document.title === '2027聖誕大抽獎'"), "default title is 2027聖誕大抽獎");
+  await ev("localStorage.setItem('gashapon-draw-v1', JSON.stringify({ v: 1, title: '2027 尾牙抽獎', peopleText: '王一' })); true"); await load();
+  check(await ev("document.querySelector('#sTitle').value === '2027聖誕大抽獎'"), "old saved default title is migrated to 2027聖誕大抽獎");
+  await ev("localStorage.clear(); true"); await load();
 
   // ---- visual pass at real speed: machine sequence ----
   await load(fileUrl);
