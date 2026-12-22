@@ -87,6 +87,8 @@ async function runAll({ tag, reloadAtDraw, mouse }) {
 try {
   await connect();
   await send("Page.enable"); await send("Runtime.enable"); await send("Network.enable");
+  // count any audio contexts the page creates (the game must be silent)
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: "window.__audio = 0; for (const k of ['AudioContext', 'webkitAudioContext']) if (window[k]) { const O = window[k]; window[k] = function (...a) { window.__audio++; return new O(...a); }; }" });
   await send("Emulation.setDeviceMetricsOverride", { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
   await load(); await ev("localStorage.clear(); true"); await load();
   const pre = await ev("document.querySelector('#peopleCount').textContent");
@@ -169,6 +171,7 @@ try {
   check(finished && s4.n === 83 && s4.uniq === 83 && !s4.auto, `D: auto runs all rounds to the finale and switches itself off (${JSON.stringify(s4)}, ${Math.round((Date.now() - tAuto) / 1000)}s)`);
   await shot("D-auto-finale");
 
+  check(await ev("window.__audio === 0 && !document.querySelector('#tSound') && !document.querySelector('#sSound')"), "no sound: no audio context created after a full auto run, no sound button/option");
   const errs = events.filter(e => e.method === "Runtime.exceptionThrown").map(e => e.params.exceptionDetails.exception?.description || e.params.exceptionDetails.text);
   check(errs.length === 0, `no JS exceptions ${errs.length ? JSON.stringify(errs) : ""}`);
   const net = events.filter(e => e.method === "Network.requestWillBeSent" && !e.params.request.url.startsWith("file:") && !e.params.request.url.startsWith("data:") && !e.params.request.url.startsWith("blob:"));
