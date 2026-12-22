@@ -47,6 +47,7 @@ E002,陳美玲,財務部
 ```
 node --test                 # 抽獎邏輯單元測試
 node tests/e2e.mjs [截圖資料夾]  # 以 headless Chrome 完整跑 5 輪（需安裝 Google Chrome）
+node tests/rounds.mjs [重複次數] [seed]  # 逐輪單獨 + 整場穿插干擾的壓力測試（約 20 分鐘／次）
 ```
 
 網址加上 `?speed=6` 可加速動畫（測試用）。
