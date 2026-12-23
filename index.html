@@ -165,8 +165,8 @@
   @keyframes bob { 0%,100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-14px) rotate(3deg); } }
   .bigcap.glow { filter: drop-shadow(0 0 26px var(--c)) drop-shadow(0 0 50px var(--c)); }
   .half { position: absolute; left: 0; width: 100%; height: 50%; }
-  .half.top { top: 0; border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: radial-gradient(circle at 32% 45%, #ffffffc0 0 9%, transparent 28%), radial-gradient(circle at 50% 120%, color-mix(in srgb, var(--c) 70%, #000) 0, var(--c) 70%);
-    border-bottom: 8px solid color-mix(in srgb, var(--c) 65%, #000); box-shadow: inset -10px 10px 24px #ffffff30; }
+  .half.top { --sc: var(--shell, var(--c)); top: 0; border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: radial-gradient(circle at 32% 45%, #ffffffc0 0 9%, transparent 28%), radial-gradient(circle at 50% 120%, color-mix(in srgb, var(--sc) 70%, #000) 0, var(--sc) 70%);
+    border-bottom: 8px solid color-mix(in srgb, var(--sc) 65%, #000); box-shadow: inset -10px 10px 24px #ffffff30; }
   .half.bot { bottom: 0; border-radius: 0 0 50% 50% / 0 0 100% 100%; background: linear-gradient(#ffffff, #d6dde6); box-shadow: inset -12px -16px 26px #0003; }
 
   .card { position: absolute; left: 50%; top: 50%; opacity: 0; transform: translate(-50%, -50%) scale(.2); text-align: center;
@@ -678,7 +678,9 @@ if (typeof module !== "undefined") module.exports = Core;
     if (!picked) { renderPanel(); return; }
     if (!save()) return; // result is fixed before the animation (refresh cannot re-roll)
     phase = "animating"; renderPanel();
-    await animMachine(picked.length, S[picked[0]].round);
+    const cols = await animMachine(picked.length, S[picked[0]].round);
+    picked.forEach((i, k) => { if (cols[k]) state.results[i].capColor = cols[k]; }); // the shell opened on stage = the capsule that fell out
+    if (!save()) return;
     showReveal(picked, true);
   }
 
@@ -721,6 +723,7 @@ if (typeof module !== "undefined") module.exports = Core;
     await flap.animate([{ transform: "rotateX(0)" }, { transform: "rotateX(-75deg)" }], { duration: T(300), easing: "ease-out", fill: "forwards" }).finished;
     await wait(150);
     setTimeout(() => flap.getAnimations().forEach(a => a.cancel()), T(700));
+    return cols;
   }
 
   function fillCard(card, r, round) {
@@ -736,11 +739,15 @@ if (typeof module !== "undefined") module.exports = Core;
     $("#rvRound").textContent = `${R[round].label}・${R[round].title}`;
     $("#rvPrize").textContent = idxs.length > 1 ? `${first.prize} × ${idxs.length}` : (round === 4 ? `本顆獎品：${first.prize}` : first.prize);
     const c = R[round].color;
+    let added = false; // refreshed mid-animation: no capsule fell out yet, so pick one of this round's colors and keep it
+    idxs.forEach(i => { if (state.results[i] && !state.results[i].capColor) { const cc = capColors(round); state.results[i].capColor = cc[Math.floor(Math.random() * cc.length)]; added = true; } });
+    if (added && !save()) return;
     idxs.forEach(i => {
       const it = document.createElement("div"); it.className = "item"; it.dataset.idx = i; it.style.setProperty("--c", c);
       it.innerHTML = `<div class="rays"></div><div class="bigcap wait ${round >= 4 ? "glow" : ""}"><div class="half top"></div><div class="half bot"></div></div>
         <div class="card"><div class="c-prize"></div><div class="c-name"></div><div class="c-dept"></div></div>`;
       it.querySelector(".rays").style.setProperty("--rc", round === 4 ? "#cfe3ff55" : round === 5 ? "#ffd43b55" : "#ffffff30");
+      it.querySelector(".bigcap").style.setProperty("--shell", state.results[i].capColor || c);
       fillCard(it.querySelector(".card"), state.results[i], round);
       it.querySelector(".bigcap").addEventListener("click", () => { if (phase === "capsule") openAll(); });
       row.appendChild(it);
@@ -976,7 +983,7 @@ if (typeof module !== "undefined") module.exports = Core;
   renderSetup();
   if (state.started) startFromSetup();
 
-  window.__app = { get state() { return state; }, get phase() { return phase; }, slots, people: () => people, demoNames, get auto() { return Auto.on; }, get locked() { return tabLocked; } };
+  window.__app = { get state() { return state; }, get phase() { return phase; }, slots, people: () => people, demoNames, capColors, get auto() { return Auto.on; }, get locked() { return tabLocked; } };
 })();
 </script>
 </body>
