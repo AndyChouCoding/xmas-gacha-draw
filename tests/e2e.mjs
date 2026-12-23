@@ -104,6 +104,9 @@ try {
   check(await ev("document.querySelector('#sTitle').value === '2027聖誕大抽獎' && document.title === '2027聖誕大抽獎'"), "default title is 2027聖誕大抽獎");
   await ev("localStorage.setItem('gashapon-draw-v1', JSON.stringify({ v: 1, title: '2027 尾牙抽獎', peopleText: '王一' })); true"); await load();
   check(await ev("document.querySelector('#sTitle').value === '2027聖誕大抽獎'"), "old saved default title is migrated to 2027聖誕大抽獎");
+  await ev("localStorage.setItem('gashapon-draw-v1', JSON.stringify({ v: 1, title: 'T', peopleText: 'E1,王一,業務', prizes3c: Array.from({ length: 10 }, (_, i) => '3C 好禮 ' + (i + 1)), started: true, introShown: 1, results: { 0: { empId: 'E1', name: '王一', round: 1, prize: '500元' } } })); true"); await load();
+  const mg = await ev("(() => { const o = JSON.parse(localStorage.getItem('gashapon-draw-v1')), i = [...document.querySelectorAll('#p3cInputs input')]; return { n: Object.keys(o.results).length, ph: window.__app.phase, ppl: o.peopleText, first: i[0].value, last: i[9].value }; })()");
+  check(mg.n === 0 && mg.ph === "setup" && mg.ppl === "E1,王一,業務" && mg.first === "Logitech M650" && mg.last === "Nintendo Switch 2", `old save: results cleared, people kept, new 3C defaults (${JSON.stringify(mg)})`);
   await ev("localStorage.clear(); true"); await load();
 
   // ---- visual pass at real speed: machine sequence ----
@@ -126,11 +129,11 @@ try {
     const per = [1,2,3,4,5].map(r => rs.filter(x => x.round === r).length);
     return { n: rs.length, uniq: new Set(rs.map(r => r.key)).size, per,
       prizeOk: S.every((s, i) => st.results[i] && st.results[i].prize === s.prize), pending: st.pending, csvLines: Core.csv(st, S).split("\\r\\n").length }; })()`);
-  check(draws1 === 83, `A: 83 draws in single mode (got ${draws1})`);
-  check(s1.n === 83 && s1.uniq === 83, `A: 83 results, all unique people (${s1.uniq})`);
-  check(JSON.stringify(s1.per) === "[40,10,20,10,3]", `A: per-round counts ${JSON.stringify(s1.per)}`);
+  check(draws1 === 81, `A: 81 draws in single mode (got ${draws1})`);
+  check(s1.n === 81 && s1.uniq === 81, `A: 81 results, all unique people (${s1.uniq})`);
+  check(JSON.stringify(s1.per) === "[40,9,19,10,3]", `A: per-round counts ${JSON.stringify(s1.per)}`);
   check(s1.prizeOk, "A: every slot's prize matches the configured order");
-  check(s1.csvLines === 1 + 83, `A: CSV has header + 83 rows (${s1.csvLines} lines)`);
+  check(s1.csvLines === 1 + 81, `A: CSV has header + 81 rows (${s1.csvLines} lines)`);
   check(await ev("!document.querySelector('.c-redraw') && !document.body.innerHTML.includes('補抽')"), "A: no redraw button or 補抽 text remains on the page");
   await ev("document.querySelector('#btnFinaleList').click(); true"); await sleep(300); await shot("A-results");
   const hdr = await ev("[...document.querySelectorAll('#resBody th')].map(t => t.textContent).join(',') + '|' + Core.csv(window.__app.state, window.__app.slots()).split('\\r\\n')[0]");
@@ -140,8 +143,8 @@ try {
   await ev("document.querySelector('#btnResClose').click(); document.querySelector('#tSetup').click(); window.confirm = () => true; document.querySelector('#sReset').click(); document.querySelector('#sBatch').checked = true; document.querySelector('#sStart').click(); true");
   const draws2 = await runAll({ tag: "B", mouse: true });
   const s2 = await ev(`(() => { const rs = Object.values(window.__app.state.results); return { n: rs.length, uniq: new Set(rs.map(r => r.key)).size }; })()`);
-  check(draws2 === 8 + 10 + 4 + 10 + 3, `B: batch mode needs 35 draws (got ${draws2})`);
-  check(s2.n === 83 && s2.uniq === 83, `B: 83 unique winners in batch mode`);
+  check(draws2 === 8 + 9 + 4 + 10 + 3, `B: batch mode needs 34 draws (got ${draws2})`);
+  check(s2.n === 81 && s2.uniq === 81, `B: 81 unique winners in batch mode`);
 
   // ---- run 3: 30 people, list runs out before prizes do ----
   await ev("document.querySelector('#btnResClose').click(); document.querySelector('#finale').classList.add('hidden'); true");
@@ -175,7 +178,7 @@ try {
   const tAuto = Date.now();
   const finished = await until(async () => (await phase()) === "finale", 600000) && await until(async () => !(await ev("window.__app.auto")), 2000);
   const s4 = await ev(`(() => { const rs = Object.values(window.__app.state.results); return { n: rs.length, uniq: new Set(rs.map(r => r.key)).size, auto: window.__app.auto }; })()`);
-  check(finished && s4.n === 83 && s4.uniq === 83 && !s4.auto, `D: auto runs all rounds to the finale and switches itself off (${JSON.stringify(s4)}, ${Math.round((Date.now() - tAuto) / 1000)}s)`);
+  check(finished && s4.n === 81 && s4.uniq === 81 && !s4.auto, `D: auto runs all rounds to the finale and switches itself off (${JSON.stringify(s4)}, ${Math.round((Date.now() - tAuto) / 1000)}s)`);
   await shot("D-auto-finale");
 
   check(await ev("window.__audio === 0 && !document.querySelector('#tSound') && !document.querySelector('#sSound')"), "no sound: no audio context created after a full auto run, no sound button/option");
