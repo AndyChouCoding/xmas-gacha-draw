@@ -91,7 +91,7 @@ function checkSnap(s, ctx, mem) {
 const snap = () => ev(SNAP);
 
 // ---- seeding: earlier rounds already drawn, start right at round r ----
-const ROUND_START = { 1: 0, 2: 40, 3: 50, 4: 70, 5: 80 }, ROUND_END = { 1: 40, 2: 50, 3: 70, 4: 80, 5: 83 };
+const ROUND_START = { 1: 0, 2: 40, 3: 49, 4: 68, 5: 78 }, ROUND_END = { 1: 40, 2: 49, 3: 68, 4: 78, 5: 81 };
 async function seedAt(r, batch) {
   await load();
   await ev(`(() => { localStorage.clear(); const st = Core.newState(); st.peopleText = window.__app.demoNames(100); st.started = true; st.introShown = ${r - 1}; st.batch = ${batch};
@@ -197,7 +197,7 @@ try {
         const s = out.s, inRound = s.keys.filter(([i]) => i >= ROUND_START[r] && i < ROUND_END[r]).length;
         if (inRound !== ROUND_END[r] - ROUND_START[r]) violations.push(`[${ctx}] round has ${inRound} winners`);
         if (r < 5 && !["auto", "rapid"].includes(style) && s.ph !== "intro") // mashing may legitimately close the next intro violations.push(`[${ctx}] next round intro not shown (${s.ph})`);
-        if (r === 5) { const c = await ev("Core.csv(window.__app.state, window.__app.slots()).split('\\r\\n').length"); if (c !== 84) violations.push(`[${ctx}] CSV has ${c} lines`); }
+        if (r === 5) { const c = await ev("Core.csv(window.__app.state, window.__app.slots()).split('\\r\\n').length"); if (c !== 82) violations.push(`[${ctx}] CSV has ${c} lines`); }
       }
       record(ctx, `(${mem.draws || 0} draws, ${out.steps} steps)`);
     }
@@ -213,12 +213,12 @@ try {
       await click("#btnDraw"); await click("#btnDraw"); await sleep(30); // a double-click on 抽獎
       if (await ev("!document.querySelector('#results').classList.contains('hidden')")) { violations.push(`[${ctx}] a second click on 抽獎 opened the winners list mid-draw`); await click("#btnResClose"); }
       await click("#tList"); await sleep(30); // opening the list on purpose must not show the winner yet
-      const row = await ev(`(() => { const w = window.__app.state.results[82]; const tr = [...document.querySelectorAll("#resBody tbody tr")].find(t => t.firstChild.textContent === "83"); return { leak: !!tr && (tr.textContent.includes(w.name) || tr.textContent.includes(w.empId)), shown: !!tr }; })()`);
+      const row = await ev(`(() => { const w = window.__app.state.results[80]; const tr = [...document.querySelectorAll("#resBody tbody tr")].find(t => t.firstChild.textContent === "81"); return { leak: !!tr && (tr.textContent.includes(w.name) || tr.textContent.includes(w.empId)), shown: !!tr }; })()`);
       if (!row.shown || row.leak) violations.push(`[${ctx}] winners list mid-draw ${JSON.stringify(row)}`);
       await click("#btnResClose");
       await until(async () => (await phase()) === "capsule"); await space(); await until(async () => (await phase()) === "revealed"); await space();
       await sleep(100); const f = await snap();
-      if (f.ph !== "finale" || f.vis.reveal || f.n !== 83) violations.push(`[${ctx}] did not end at the finale (${f.ph})`);
+      if (f.ph !== "finale" || f.vis.reveal || f.n !== 81) violations.push(`[${ctx}] did not end at the finale (${f.ph})`);
       record(ctx);
     }
     // 3. full runs 1→5 with disruptions
@@ -232,10 +232,10 @@ try {
       const out = await play({ ctx, style, disrupt: true, mem, stop: async s => s.ph === "finale" });
       if (out.ok) {
         const s = await snap();
-        if (s.n !== 83 || new Set(s.keys.map(k => k[1])).size !== 83) violations.push(`[${ctx}] finale with ${s.n} results`);
+        if (s.n !== 81 || new Set(s.keys.map(k => k[1])).size !== 81) violations.push(`[${ctx}] finale with ${s.n} results`);
         await click("#btnFinaleList"); await sleep(100);
         const rows = await ev("document.querySelectorAll('#resBody tbody tr').length");
-        if (rows !== 83) violations.push(`[${ctx}] results table has ${rows} rows`);
+        if (rows !== 81) violations.push(`[${ctx}] results table has ${rows} rows`);
         await click("#btnResClose");
         await sleep(300); const after = await snap();
         if (after.vis.reveal || after.vis.intro) violations.push(`[${ctx}] an overlay came back after the finale`);

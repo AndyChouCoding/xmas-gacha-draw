@@ -28,11 +28,11 @@ function runAll(st, people, onEach) {
   return slots;
 }
 
-test("slots: 5 rounds in order with 40/10/20/10/3", () => {
+test("slots: 5 rounds in order with 40/9/19/10/3", () => {
   const s = Core.buildSlots(Core.DEFAULT_3C);
   const count = r => s.filter(x => x.round === r).length;
-  same([1, 2, 3, 4, 5].map(count), [40, 10, 20, 10, 3]);
-  assert.strictEqual(s.length, 83);
+  same([1, 2, 3, 4, 5].map(count), [40, 9, 19, 10, 3]);
+  assert.strictEqual(s.length, 81);
   for (let i = 1; i < s.length; i++) assert.ok(s[i].round >= s[i - 1].round, "rounds ascending");
   same(s.filter(x => x.round === 1).slice(0, 20).map(x => x.prize), Array(20).fill("500元"));
   same(s.filter(x => x.round === 1).slice(20).map(x => x.prize), Array(20).fill("1,000元"));
@@ -42,6 +42,23 @@ test("slots: 5 rounds in order with 40/10/20/10/3", () => {
 test("3C names are used in order", () => {
   const names = Array.from({ length: 10 }, (_, i) => `品項${i}`);
   same(Core.buildSlots(names).filter(x => x.round === 4).map(x => x.prize), names);
+});
+
+test("default 3C items are drawn from no. 10 to no. 01", () => {
+  const items = Core.buildSlots(Core.newState().prizes3c).filter(x => x.round === 4).map(x => x.prize);
+  same(items, ["Logitech M650", "breo 倍輕鬆 EM002 眼部按摩器", "Philips STH3020 手持掛燙機", "Philips NA221 4.2L", "SONY WH-ULT900N ULT WEAR",
+    "Apple AirPods Pro 3", "Apple Watch SE 3 GPS", "Apple iPad A16 128GB Wi-Fi", "Dyson 戴森 HP11 Purifier Hot+Cool 三合一涼暖智能空氣清淨機（銀白色）", "Nintendo Switch 2"]);
+});
+
+test("migrate: an old save loses its results once, keeps people/title/custom 3C names, gets the new default names", () => {
+  const old = { v: 1, title: "T", peopleText: "E1,王一,業務", batch: true, started: true, introShown: 3, pending: [1],
+    prizes3c: Array.from({ length: 10 }, (_, i) => i === 4 ? "自訂品項" : `3C 好禮 ${i + 1}`), results: { 0: { empId: "E1" }, 1: { empId: "E2" } } };
+  const st = Core.migrate(old);
+  same([st.results, st.pending, st.introShown, st.started], [{}, null, 0, false]);
+  same([st.title, st.peopleText, st.batch], ["T", "E1,王一,業務", true]);
+  same(st.prizes3c, Core.DEFAULT_3C.map((p, i) => i === 4 ? "自訂品項" : p));
+  Core.draw(st, Core.buildSlots(st.prizes3c), makePeople(5));
+  same(Core.migrate(norm(st)), st, "a current save is loaded unchanged");
 });
 
 test("parsePeople: header, 1/2/3 columns, dedupe, BOM, full-width comma", () => {
@@ -58,14 +75,14 @@ test("parsePeople: 工號 姓名 單位 with tab (Excel paste) or spaces, header
   same(sp.map(p => [p.empId, p.name, p.dept]), [["E001", "王小明", "業務部"], ["E003", "林三", "人資"]]);
 });
 
-test("full run single mode: 83 unique winners, no repeats", () => {
+test("full run single mode: 81 unique winners, no repeats", () => {
   const st = Core.newState(), people = makePeople(150);
   let draws = 0;
   const slots = runAll(st, people, p => { assert.strictEqual(p.length, 1); draws++; });
-  assert.strictEqual(draws, 83);
+  assert.strictEqual(draws, 81);
   const keys = Object.values(st.results).map(r => r.key);
-  assert.strictEqual(keys.length, 83);
-  assert.strictEqual(new Set(keys).size, 83, "no one wins twice");
+  assert.strictEqual(keys.length, 81);
+  assert.strictEqual(new Set(keys).size, 81, "no one wins twice");
   slots.forEach((s, i) => assert.strictEqual(st.results[i].prize, s.prize));
 });
 
@@ -75,8 +92,8 @@ test("batch mode: rounds 1 and 3 draw 5 at a time, never mixing groups", () => {
   runAll(st, people, (p, slots) => { sizes.push([slots[p[0]].round, p.length]); assert.strictEqual(new Set(p.map(i => slots[i].group)).size, 1); });
   const r = n => sizes.filter(x => x[0] === n).map(x => x[1]);
   same(r(1), Array(8).fill(5));
-  same(r(2), Array(10).fill(1));
-  same(r(3), Array(4).fill(5));
+  same(r(2), Array(9).fill(1));
+  same(r(3), [5, 5, 5, 4]);
   same(r(4), Array(10).fill(1));
   same(r(5), Array(3).fill(1));
 });
@@ -142,7 +159,7 @@ test("one win per person: results saved by older versions (old key format) are s
 test("one win per person: 3000 random full runs with refreshes and double presses never repeat a winner", () => {
   for (let r = 0; r < 3000; r++) {
     let st = Core.newState(); st.batch = r % 2 === 0;
-    const people = makePeople(83 + (r % 100)), slots = Core.buildSlots(st.prizes3c);
+    const people = makePeople(81 + (r % 100)), slots = Core.buildSlots(st.prizes3c);
     while (Core.cursor(st, slots) < slots.length) {
       Core.draw(st, slots, people);
       if (Math.random() < .3) st = JSON.parse(JSON.stringify(st));
@@ -150,6 +167,6 @@ test("one win per person: 3000 random full runs with refreshes and double presse
       Core.confirm(st);
     }
     const ids = Object.values(st.results).map(Core.personId);
-    assert.strictEqual(new Set(ids).size, 83, `run ${r}`);
+    assert.strictEqual(new Set(ids).size, 81, `run ${r}`);
   }
 });
