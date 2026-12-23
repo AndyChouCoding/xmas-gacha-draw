@@ -128,8 +128,10 @@
   .p-list { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; max-height: 210px; overflow: hidden; align-content: flex-start; }
   .chip { background: #ffffff18; border: 1px solid #ffffff2a; padding: 6px 14px; border-radius: 12px; font-size: 20px; }
   .chip b { color: #ffe066; font-weight: 700; margin-right: 6px; font-size: 16px; }
-  .p3c { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin-top: 12px; font-size: 20px; }
-  .p3c div { background: #ffffff12; padding: 6px 12px; border-radius: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .p3c { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 16px; margin-top: 10px; font-size: 18px; }
+  .p3c div { background: #ffffff12; padding: 4px 12px; border-radius: 10px; white-space: nowrap; display: flex; min-width: 0; }
+  .p3c span { overflow: hidden; text-overflow: ellipsis; }
+  .p3c b { flex: none; font-weight: inherit; }
   .p3c div.done { opacity: .45; text-decoration: line-through; }
 
   /* ---------- overlays ---------- */
@@ -140,6 +142,7 @@
   #reveal .rv-round { font-size: 30px; font-weight: 800; color: #ffffffcc; letter-spacing: 3px; }
   #reveal .rv-prize { font-size: 64px; font-weight: 900; color: #ffe066; text-shadow: 0 5px 0 #0008; margin-top: 4px; text-align: center; max-width: 1400px; }
   #reveal.r4 .rv-prize { font-size: 76px; color: #e9f2ff; text-shadow: 0 0 30px #9ec5ff, 0 5px 0 #0008; }
+  #reveal.r4 .rv-prize.long { font-size: 46px; }
   #reveal.r5 .rv-prize { font-size: 80px; text-shadow: 0 0 40px #ffb703, 0 5px 0 #0008; }
   .rv-row { display: flex; gap: 20px; margin-top: 26px; align-items: center; justify-content: center; }
   .rv-hint { margin-top: 18px; font-size: 26px; color: #ffffffb0; height: 36px; animation: blink 1.2s infinite; }
@@ -177,6 +180,7 @@
   .single .c-prize { font-size: 32px; padding: 6px 28px; }
   .multi .c-prize { font-size: 20px; padding: 4px 14px; }
   .r4 .single .c-prize, .single.r4 .c-prize { font-size: 40px; }
+  .r4 .single .c-prize.long, .single.r4 .c-prize.long { font-size: 27px; border-radius: 24px; }
   .c-name { font-weight: 900; color: #c92a2a; letter-spacing: 4px; line-height: 1.2; word-break: break-all; }
   .single .c-name { font-size: 118px; margin-top: 16px; }
   .multi .c-name { font-size: 50px; margin-top: 12px; letter-spacing: 2px; }
@@ -302,7 +306,7 @@
   </div>
 
   <div id="setup">
-    <h1>⚙ 抽獎設定 <small>設定會自動儲存在這台電腦的瀏覽器裡</small><small id="appVersion" style="margin-left:auto">v1.2.0</small></h1>
+    <h1>⚙ 抽獎設定 <small>設定會自動儲存在這台電腦的瀏覽器裡</small><small id="appVersion" style="margin-left:auto">v1.3.0</small></h1>
     <div>
       <label class="l">活動標題</label>
       <input type="text" id="sTitle">
@@ -346,20 +350,34 @@
 const Core = (() => {
   const ROUNDS = {
     1: { label: "第一輪", title: "王品商品卡", color: "#3a86ff", sub: "500元 × 20、1,000元 × 20" },
-    2: { label: "第二輪", title: "福委加碼獎", color: "#2fb35a", sub: "2,000元 × 10" },
-    3: { label: "第三輪", title: "老闆加碼獎", color: "#9b5de5", sub: "2,000元 × 20" },
+    2: { label: "第二輪", title: "福委加碼獎", color: "#2fb35a", sub: "2,000元 × 9" },
+    3: { label: "第三輪", title: "老闆加碼獎", color: "#9b5de5", sub: "2,000元 × 19" },
     4: { label: "第四輪", title: "3C精選好禮", color: "#9fb3c8", sub: "各項 3C 及家電 × 10" },
     5: { label: "第五輪", title: "老闆加碼大獎", color: "#f4b400", sub: "5,000元 × 2、10,000元 × 1" },
   };
-  const DEFAULT_3C = Array.from({ length: 10 }, (_, i) => `3C 好禮 ${i + 1}`);
+  // draw order: item no. 10 first, no. 01 (the top prize) last
+  const DEFAULT_3C = [
+    "Logitech M650",
+    "breo 倍輕鬆 EM002 眼部按摩器",
+    "Philips STH3020 手持掛燙機",
+    "Philips NA221 4.2L",
+    "SONY WH-ULT900N ULT WEAR",
+    "Apple AirPods Pro 3",
+    "Apple Watch SE 3 GPS",
+    "Apple iPad A16 128GB Wi-Fi",
+    "Dyson 戴森 HP11 Purifier Hot+Cool 三合一涼暖智能空氣清淨機（銀白色）",
+    "Nintendo Switch 2",
+  ];
+  // results are stored by slot position: bump this whenever the number or order of slots changes
+  const LAYOUT = 2;
 
   function buildSlots(prizes3c) {
     const s = [];
     const add = (round, group, prize, n) => { for (let i = 0; i < n; i++) s.push({ round, group, prize }); };
     add(1, "r1-500", "500元", 20);
     add(1, "r1-1000", "1,000元", 20);
-    add(2, "r2", "2,000元", 10);
-    add(3, "r3", "2,000元", 20);
+    add(2, "r2", "2,000元", 9);
+    add(3, "r3", "2,000元", 19);
     const list = (prizes3c && prizes3c.length === 10 ? prizes3c : DEFAULT_3C);
     list.forEach((p, i) => s.push({ round: 4, group: "r4-" + i, prize: (p || "").trim() || DEFAULT_3C[i] }));
     add(5, "r5-5000", "5,000元", 2);
@@ -398,8 +416,16 @@ const Core = (() => {
   }
 
   function newState() {
-    return { v: 1, title: "2027聖誕大抽獎", peopleText: "", prizes3c: DEFAULT_3C.slice(), batch: false,
+    return { v: 1, layout: LAYOUT, title: "2027聖誕大抽獎", peopleText: "", prizes3c: DEFAULT_3C.slice(), batch: false,
       started: false, results: {}, pending: null, introShown: 0 };
+  }
+
+  // saved by a version with another slot layout: drop its results once; people, title and custom 3C names are kept
+  function migrate(saved) {
+    if (saved.layout === LAYOUT) return Object.assign(newState(), saved);
+    const st = Object.assign(newState(), saved, { layout: LAYOUT, results: {}, pending: null, introShown: 0, started: false });
+    st.prizes3c = st.prizes3c.map((p, i) => p === `3C 好禮 ${i + 1}` ? DEFAULT_3C[i] : p);
+    return st;
   }
 
   const usedKeys = st => new Set(Object.values(st.results).map(personId)); // recomputed, so older saved results are matched by 工號 too
@@ -451,7 +477,7 @@ const Core = (() => {
     return rows.map(r => r.map(q).join(",")).join("\r\n");
   }
 
-  return { ROUNDS, DEFAULT_3C, buildSlots, personId, parsePeople, newState, pool, cursor, nextCount, draw, confirm, csv, rngInt };
+  return { ROUNDS, DEFAULT_3C, LAYOUT, buildSlots, personId, parsePeople, newState, migrate, pool, cursor, nextCount, draw, confirm, csv, rngInt };
 })();
 if (typeof module !== "undefined") module.exports = Core;
 </script>
@@ -467,8 +493,8 @@ if (typeof module !== "undefined") module.exports = Core;
   const R = Core.ROUNDS;
 
   // ---------- state ----------
-  let state = Core.newState(), hadSaved = false;
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) { state = Object.assign(Core.newState(), s); hadSaved = true; } } catch (e) {}
+  let state = Core.newState(), hadSaved = false, migrated = false;
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) { state = Core.migrate(s); hadSaved = true; migrated = s.layout !== Core.LAYOUT; } } catch (e) {}
   if (state.title === "2027 尾牙抽獎") state.title = "2027聖誕大抽獎"; // old default title → new default
   if (!hadSaved) state.peopleText = demoNames(30); // first visit: preload 30 sample people
   // another tab writing the same storage would let both tabs draw the same person: detect it and lock this tab
@@ -485,8 +511,10 @@ if (typeof module !== "undefined") module.exports = Core;
     document.querySelector("#locked").classList.remove("hidden");
   }
   addEventListener("storage", e => { if (e.key === KEY && e.newValue !== lastSaved) lockTab(); });
+  if (migrated) save(); // make the one-time clearing of old results permanent
   let people = Core.parsePeople(state.peopleText).people;
   const slots = () => Core.buildSlots(state.prizes3c);
+  const isLong = prize => prize.length > 28; // long 3C names get a smaller font so the reveal still fits the screen
   let phase = "setup";
 
   // ---------- stage scaling ----------
@@ -637,7 +665,7 @@ if (typeof module !== "undefined") module.exports = Core;
     if (round === 4) {
       $("#pListTitle").textContent = "3C 好禮清單";
       list.className = "p3c";
-      inRound.forEach(s => { const d = document.createElement("div"), r = state.results[s.idx]; d.textContent = r && !(state.pending || []).includes(s.idx) ? `${s.prize}｜${r.name}` : s.prize; if (r && !(state.pending || []).includes(s.idx)) d.className = "done"; list.appendChild(d); });
+      inRound.forEach(s => { const d = document.createElement("div"), p = document.createElement("span"), r = state.results[s.idx]; p.textContent = s.prize; d.append(p); if (r && !(state.pending || []).includes(s.idx)) { const b = document.createElement("b"); b.textContent = `｜${r.name}`; d.append(b); d.className = "done"; } list.appendChild(d); });
     } else {
       $("#pListTitle").textContent = "本輪得獎";
       list.className = "p-list";
@@ -728,6 +756,7 @@ if (typeof module !== "undefined") module.exports = Core;
 
   function fillCard(card, r, round) {
     card.querySelector(".c-prize").textContent = round === 4 ? r.prize : `${r.roundTitle} ${r.prize}`;
+    card.querySelector(".c-prize").classList.toggle("long", isLong(r.prize));
     card.querySelector(".c-name").textContent = r.name;
     card.querySelector(".c-dept").textContent = [r.dept, r.empId].filter(Boolean).join("｜");
   }
@@ -738,6 +767,7 @@ if (typeof module !== "undefined") module.exports = Core;
     row.className = "rv-row " + (idxs.length > 1 ? "multi" : "single");
     $("#rvRound").textContent = `${R[round].label}・${R[round].title}`;
     $("#rvPrize").textContent = idxs.length > 1 ? `${first.prize} × ${idxs.length}` : (round === 4 ? `本顆獎品：${first.prize}` : first.prize);
+    $("#rvPrize").classList.toggle("long", isLong(first.prize));
     const c = R[round].color;
     let added = false; // refreshed mid-animation: no capsule fell out yet, so pick one of this round's colors and keep it
     idxs.forEach(i => { if (state.results[i] && !state.results[i].capColor) { const cc = capColors(round); state.results[i].capColor = cc[Math.floor(Math.random() * cc.length)]; added = true; } });
@@ -862,7 +892,7 @@ if (typeof module !== "undefined") module.exports = Core;
     $("#sPeople").value = state.peopleText;
     $("#sBatch").checked = !!state.batch;
     const box = $("#p3cInputs"); box.innerHTML = "";
-    state.prizes3c.forEach((p, i) => { const inp = document.createElement("input"); inp.type = "text"; inp.value = p; inp.placeholder = `3C 好禮 ${i + 1}`; inp.dataset.i = i; box.appendChild(inp); });
+    state.prizes3c.forEach((p, i) => { const inp = document.createElement("input"); inp.type = "text"; inp.value = p; inp.placeholder = Core.DEFAULT_3C[i]; inp.dataset.i = i; box.appendChild(inp); });
     $("#overview").innerHTML = "<tr><th>輪次</th><th>獎項</th><th>內容</th><th>份數</th></tr>" +
       [1, 2, 3, 4, 5].map(r => `<tr><td>${R[r].label}</td><td>${R[r].title}</td><td>${R[r].sub}</td><td>${Core.buildSlots(state.prizes3c).filter(s => s.round === r).length}</td></tr>`).join("") +
       `<tr><td></td><td><b>合計</b></td><td></td><td><b>${Core.buildSlots(state.prizes3c).length}</b></td></tr>`;
@@ -883,7 +913,7 @@ if (typeof module !== "undefined") module.exports = Core;
     state.title = $("#sTitle").value.trim() || "2027聖誕大抽獎";
     state.peopleText = $("#sPeople").value;
     state.batch = $("#sBatch").checked;
-    state.prizes3c = [...$("#p3cInputs").querySelectorAll("input")].map((x, i) => x.value.trim() || `3C 好禮 ${i + 1}`);
+    state.prizes3c = [...$("#p3cInputs").querySelectorAll("input")].map((x, i) => x.value.trim() || Core.DEFAULT_3C[i]);
     people = Core.parsePeople(state.peopleText).people;
     save();
   }
