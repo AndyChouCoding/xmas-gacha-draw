@@ -48,6 +48,8 @@ const SNAP = `(() => { const a = window.__app, S = a.slots(), st = a.state, vis 
     caps: document.querySelectorAll("#rvRow .item").length, capIdx: [...document.querySelectorAll("#rvRow .item")].map(x => +x.dataset.idx),
     cardNames: [...document.querySelectorAll("#rvRow .c-name")].map(x => x.textContent), pendNames: pend.map(i => st.results[i] && st.results[i].name),
     nextShown: !next.classList.contains("hidden") && nb.width > 0,
+    shells: [...document.querySelectorAll("#rvRow .bigcap")].map(x => x.style.getPropertyValue("--shell")), capCols: pend.map(i => st.results[i] && st.results[i].capColor),
+    tray: document.querySelector("#outCap").style.getPropertyValue("--c"), palette: pend.length ? (() => { const c = window.__app.capColors(S[pend[0]].round); return c; })() : [],
     keys: rs.map(([i, r]) => [+i, Core.personId(r)]), prizeOk: rs.every(([i, r]) => S[i] && r.prize === S[i].prize && r.round === S[i].round),
     // how many a draw at this point should contain: recompute from the results without the pending ones
     expectN: (() => { const r = Object.assign({}, st.results); pend.forEach(i => delete r[i]); return Core.nextCount(Object.assign({}, st, { results: r, pending: null }), S); })() }; })()`;
@@ -68,13 +70,17 @@ function checkSnap(s, ctx, mem) {
   if (["capsule", "opening", "revealed"].includes(s.ph)) {
     if (s.caps !== s.pend.length || s.capIdx.join() !== s.pend.join()) v("capsules on screen do not match the pending draw");
     if (s.cardNames.join() !== s.pendNames.join()) v("cards do not show the drawn winners");
+    if (s.capCols.some(c => !c) || s.shells.join() !== s.capCols.join()) v(`capsule shells ${JSON.stringify(s.shells)} do not match the saved capsule colors ${JSON.stringify(s.capCols)}`);
+    if (s.capCols.some(c => !s.palette.includes(c))) v(`capsule color not from this round's palette ${JSON.stringify(s.capCols)}`);
+    if (s.tray && s.tray !== s.capCols[0]) // after a refresh the tray is empty, so this only checks machine drops v(`capsule in the tray (${s.tray}) is not the one opened (${s.capCols[0]})`);
+    s.pend.forEach((i, k) => { const key = "c" + i; if (mem.has(key) && mem.get(key) !== s.capCols[k]) v(`slot ${i} capsule color changed`); mem.set(key, s.capCols[k]); });
   }
   if (s.ph === "revealed" && !s.nextShown) v("revealed but no next button");
   if ((s.ph === "capsule" || s.ph === "opening") && s.nextShown) v("next button shown before the capsule opened");
   if (!s.prizeOk) v("a result's prize does not match its slot");
   const ids = s.keys.map(k => k[1]); if (new Set(ids).size !== ids.length) v("same person won twice");
   for (const [i, id] of s.keys) { if (mem.has(i) && mem.get(i) !== id) v(`slot ${i} winner changed (re-draw)`); mem.set(i, id); }
-  for (const i of mem.keys()) if (!s.keys.some(k => k[0] === i)) v(`slot ${i} result disappeared`);
+  for (const i of mem.keys()) if (typeof i === "number" && !s.keys.some(k => k[0] === i)) v(`slot ${i} result disappeared`);
   if (s.pend.length && mem.pend && mem.pend.join() !== s.pend.join() && mem.pend.some(i => s.pend.includes(i))) v("pending draw changed without confirming");
   if (s.pend.length && (!mem.pend || mem.pend.join() !== s.pend.join())) { // a new draw appeared
     if (s.pend.length !== s.expectN) v(`draw size ${s.pend.length}, expected ${s.expectN}`);
